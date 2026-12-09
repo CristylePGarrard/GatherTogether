@@ -36,7 +36,7 @@ function doGet(e) {
             code: 'UNKNOWN_ACTION',
             message: 'The requested API action does not exist.'
           }
-        }, params.callback);
+        }, null, params.callback);
 
     }
 

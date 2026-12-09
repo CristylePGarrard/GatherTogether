@@ -1,0 +1,197 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#fff7fc">
+
+    <title>GatherTogether ✨</title>
+    <meta
+            name="description"
+            content="A little place to find a time that works for everyone."
+    >
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+            href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Nunito:wght@400;500;600;700;800;900&display=swap"
+            rel="stylesheet"
+    >
+
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+<div class="page-background">
+    <div class="rainbow-glow rainbow-glow-one"></div>
+    <div class="rainbow-glow rainbow-glow-two"></div>
+    <div class="rainbow-glow rainbow-glow-three"></div>
+</div>
+
+<main class="page-container">
+
+    <!-- Brand -->
+    <header class="site-header">
+        <a class="brand" href="./" aria-label="GatherTogether home">
+            <span class="brand-icon">🌈</span>
+            <span>GatherTogether</span>
+        </a>
+
+        <span class="header-decoration" aria-hidden="true">✦ ✧ ✦</span>
+    </header>
+
+    <!-- Event introduction -->
+    <section class="hero-card" aria-labelledby="event-title">
+
+        <div class="hero-decoration hero-decoration-top" aria-hidden="true">
+            ✨
+        </div>
+
+        <div class="hero-content">
+            <div class="eyebrow">
+                <span class="eyebrow-sparkle">✦</span>
+                LET'S MAKE PLANS
+                <span class="eyebrow-sparkle">✦</span>
+            </div>
+
+            <h1 id="event-title">
+                You're invited!
+                <span class="title-sparkle">✧</span>
+            </h1>
+
+            <p id="event-description" class="hero-description">
+                Let's find a time when everyone can get together.
+                Pick the dates and times that work for you!
+            </p>
+
+            <div class="event-details">
+                <span class="event-detail-icon">🎉</span>
+                <span id="event-subtitle">A little get-together is in the works!</span>
+            </div>
+        </div>
+
+        <div class="hero-decoration hero-decoration-bottom" aria-hidden="true">
+            🌸
+        </div>
+    </section>
+
+    <!-- Availability form -->
+    <section class="form-section" aria-labelledby="availability-heading">
+
+        <div class="section-heading">
+            <div class="section-icon">📅</div>
+            <div>
+                <h2 id="availability-heading">When are you free?</h2>
+                <p>Choose all the dates that could work for you.</p>
+            </div>
+        </div>
+
+        <form id="availability-form">
+
+            <!-- Guest information -->
+            <div class="form-card guest-card">
+                <div class="card-heading">
+                    <span class="card-heading-icon">💌</span>
+                    <h3>First, who's joining us?</h3>
+                </div>
+
+                <div class="field-group">
+                    <label for="guest-name">Your name <span class="required">*</span></label>
+                    <input
+                            type="text"
+                            id="guest-name"
+                            name="name"
+                            placeholder="What should we call you?"
+                            maxlength="100"
+                            autocomplete="name"
+                            required
+                    >
+                </div>
+
+                <div class="field-group">
+                    <label for="guest-comments">
+                        Anything else we should know?
+                        <span class="optional">(optional)</span>
+                    </label>
+                    <textarea
+                            id="guest-comments"
+                            name="comments"
+                            placeholder="Special requests, notes, or just say hi..."
+                            maxlength="1000"
+                            rows="3"
+                    ></textarea>
+                </div>
+            </div>
+
+            <!-- Candidate dates -->
+            <div class="form-card dates-card">
+                <div class="card-heading">
+                    <span class="card-heading-icon">🗓️</span>
+                    <h3>Pick your possible dates</h3>
+                </div>
+
+                <p class="card-description">
+                    Tap a date to let us know you're available. You can choose more than one!
+                </p>
+
+                <div id="date-options" class="date-options">
+                    <div class="loading-placeholder">
+                        <span class="loading-sparkle">✦</span>
+                        Getting the dates ready...
+                    </div>
+                </div>
+            </div>
+
+            <!-- Submit -->
+            <div class="submit-section">
+                <div class="submit-decoration" aria-hidden="true">
+                    ✨ 🌈 ✨
+                </div>
+
+                <button type="submit" id="submit-button" class="submit-button">
+                    <span>Send my availability</span>
+                    <span class="button-sparkle">✦</span>
+                </button>
+
+                <p class="privacy-note">
+                    💗 Your response is private and can be updated later.
+                </p>
+            </div>
+
+        </form>
+    </section>
+
+    <!-- Submission confirmation -->
+    <section
+            id="success-message"
+            class="success-card"
+            aria-live="polite"
+            hidden
+    >
+        <div class="success-icon">🎊</div>
+        <h2>You're on the list!</h2>
+        <p id="success-description">
+            Thanks for sharing your availability. You're helping make the magic happen!
+        </p>
+
+        <div id="edit-link-container" class="edit-link-container" hidden>
+            <p>Keep this private link if you want to update your response later:</p>
+            <a id="edit-response-link" href="#">Edit my response</a>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="site-footer">
+        <div class="footer-sparkles" aria-hidden="true">✧ · ✦ · ✧</div>
+        <p>Made with a little magic and a lot of love.</p>
+        <span>GatherTogether 🌈</span>
+    </footer>
+
+</main>
+
+<script src="js/api.js"></script>
+<script src="js/availability.js"></script>
+
+</body>
+</html>
