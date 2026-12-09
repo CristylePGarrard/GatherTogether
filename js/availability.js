@@ -3,30 +3,16 @@
    GatherTogether — Date & Availability UI
    ========================================= */
 
-// Temporary preview data.
-// This will be replaced with dates loaded from the API.
-const DEMO_DATE_OPTIONS = [
-  {
-    option_id: 'demo-1',
-    event_date: '2026-12-19',
-    label: 'Saturday'
-  },
-  {
-    option_id: 'demo-2',
-    event_date: '2026-12-20',
-    label: 'Sunday'
-  },
-  {
-    option_id: 'demo-3',
-    event_date: '2026-12-26',
-    label: 'Saturday'
-  },
-  {
-    option_id: 'demo-4',
-    event_date: '2026-12-27',
-    label: 'Sunday'
-  }
-];
+// =========================================
+// Event data
+// =========================================
+
+const EVENT_ID =
+  new URLSearchParams(window.location.search).get('event_id')
+  || 'birthday-2026';
+
+let eventData = null;
+let eventDateOptions = [];
 
 // Selected dates and their individual time ranges.
 const selectedDates = new Set();
@@ -43,9 +29,43 @@ let nextRangeId = 1;
 // Initialize
 // =========================================
 
-document.addEventListener('DOMContentLoaded', () => {
-  renderDateOptions();
-});
+document.addEventListener('DOMContentLoaded', loadEvent);
+
+async function loadEvent() {
+  const container = document.getElementById('date-options');
+
+  try {
+    container.textContent = 'Loading available dates...';
+
+    eventData = await apiGet('event.get', {
+      event_id: EVENT_ID
+    });
+
+    // Store the dates returned by Google Sheets.
+    eventDateOptions = eventData.options || [];
+
+    // Update the event information on the page.
+    const title = document.getElementById('event-title');
+    const description = document.getElementById('event-description');
+
+    if (title) {
+      title.textContent = eventData.title;
+    }
+
+    if (description) {
+      description.textContent = eventData.description || '';
+    }
+
+    // Render the dates returned by the API.
+    renderDateOptions();
+
+  } catch (error) {
+    console.error('Could not load event:', error);
+
+    container.textContent =
+      'Oops! We could not load the event dates. Please refresh and try again.';
+  }
+}
 
 
 // =========================================
@@ -85,7 +105,7 @@ function renderDateOptions() {
   container.replaceChildren();
 
   const allDateOptions = [
-    ...DEMO_DATE_OPTIONS,
+    ...eventDateOptions,
     ...customDateOptions
   ];
 
@@ -166,12 +186,12 @@ function addCustomDate() {
     if (!selectedDate) return;
 
     const allDateOptions = [
-      ...DEMO_DATE_OPTIONS,
+      ...eventDateOptions,
       ...customDateOptions
     ];
 
     const alreadyExists = allDateOptions.some(
-      option => option.date === selectedDate
+      option => option.event_date === selectedDate
     );
 
     if (alreadyExists) {
@@ -181,7 +201,7 @@ function addCustomDate() {
 
     const newOption = {
       option_id: `custom-${Date.now()}`,
-      date: selectedDate,
+      event_date: selectedDate,
       is_custom: true
     };
 
