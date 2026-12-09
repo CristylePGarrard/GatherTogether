@@ -14,11 +14,19 @@ const EVENT_ID =
 let eventData = null;
 let eventDateOptions = [];
 
+// Private response-edit information from the URL.
+const urlParams = new URLSearchParams(window.location.search);
+const RESPONSE_ID = urlParams.get('response_id');
+const EDIT_TOKEN = urlParams.get('edit_token');
+
+const isEditMode = Boolean(RESPONSE_ID && EDIT_TOKEN);
+
 // Selected dates and their individual time ranges.
 const selectedDates = new Set();
 const availabilityByOption = new Map();
 let expandedDate = null;
 let customDateOptions = [];
+
 
 const MAX_RANGES_PER_DATE = 10;
 
@@ -65,11 +73,84 @@ async function loadEvent() {
     // Render the dates returned by the API.
     renderDateOptions();
 
+    // If this is a private edit link, load the saved response.
+    if (isEditMode) {
+      await loadExistingResponse();
+    } else if (RESPONSE_ID || EDIT_TOKEN) {
+      throw new Error('This edit link is incomplete. Please use your original link.');
+    }
+
   } catch (error) {
     console.error('Could not load event:', error);
 
     container.textContent =
       'Oops! We could not load the event dates. Please refresh and try again.';
+  }
+}
+
+async function loadExistingResponse() {
+  try {
+    setSubmissionStatus('Loading your saved response...');
+
+    const response = await apiPost('response.get', {
+      response_id: RESPONSE_ID,
+      edit_token: EDIT_TOKEN
+    });
+
+    // Restore the original name.
+    const nameInput = document.getElementById('guest-name');
+    nameInput.value = response.name || '';
+    nameInput.readOnly = true;
+
+    // Restore comments.
+    document.getElementById('guest-comments').value =
+      response.comments || '';
+
+    // Restore all previously selected dates and time ranges.
+    const groupedAvailability = new Map();
+
+    response.availability.forEach(item => {
+      if (!groupedAvailability.has(item.option_id)) {
+        groupedAvailability.set(item.option_id, []);
+      }
+
+      groupedAvailability.get(item.option_id).push({
+        id: nextRangeId++,
+        start: item.available_start,
+        end: item.available_end
+      });
+    });
+
+    groupedAvailability.forEach((ranges, optionId) => {
+      selectedDates.add(optionId);
+      availabilityByOption.set(optionId, ranges);
+    });
+
+    // Expand the first previously selected date.
+    expandedDate = groupedAvailability.size
+      ? groupedAvailability.keys().next().value
+      : null;
+
+    renderDateOptions();
+
+    // Update the page to make it clear this is an edit.
+    document.getElementById('availability-heading').textContent =
+      'Update your availability';
+
+    document.getElementById('submit-button').textContent =
+      'Save my changes';
+
+    setSubmissionStatus('');
+
+  } catch (error) {
+    console.error('Could not load saved response:', error);
+
+    setSubmissionStatus(
+      'We could not load your saved response. Please check that you are using your original edit link.',
+      'error'
+    );
+
+    document.getElementById('submit-button').disabled = true;
   }
 }
 
@@ -703,17 +784,35 @@ async function handleAvailabilitySubmit(event) {
     submitButton.disabled = true;
     submitButton.textContent = 'Sending your availability...';
 
-    const result = await apiPost('response.submit', payload);
+    let result;
 
-    // Build the private response-edit link.
+    if (isEditMode) {
+      const updatePayload = {
+        ...payload,
+        response_id: RESPONSE_ID,
+        edit_token: EDIT_TOKEN
+      };
+
+      console.log('EDIT UPDATE PAYLOAD:', updatePayload);
+
+      result = await apiPost('response.update', updatePayload);
+    }
+
+    // Keep the original private edit link when updating.
+    // Generate a new one only for a first-time submission.
     const privateEditUrl = new URL(window.location.href);
 
-    privateEditUrl.searchParams.set('event_id', EVENT_ID);
-    privateEditUrl.searchParams.set('response_id', result.response_id);
-    privateEditUrl.searchParams.set('edit_token', result.edit_token);
+    if (!isEditMode) {
+      privateEditUrl.searchParams.set('event_id', EVENT_ID);
+      privateEditUrl.searchParams.set('response_id', result.response_id);
+      privateEditUrl.searchParams.set('edit_token', result.edit_token);
+    }
 
     successDescription.textContent =
-      result.message || 'Your availability was submitted successfully!';
+      result.message ||
+      (isEditMode
+        ? 'Your availability was updated successfully!'
+        : 'Your availability was submitted successfully!');
 
     editLink.href = privateEditUrl.toString();
     editLinkContainer.hidden = false;

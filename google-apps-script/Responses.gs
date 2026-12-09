@@ -22,6 +22,7 @@ function hashToken_(token) {
   ).join('');
 }
 
+
 /**
  * Generate a private edit token.
  */
@@ -29,6 +30,7 @@ function generateEditToken_() {
   return Utilities.getUuid().replace(/-/g, '') +
     Utilities.getUuid().replace(/-/g, '');
 }
+
 
 /**
  * Validate and normalize submitted availability.
@@ -123,6 +125,7 @@ function validateAvailability_(eventId, availability) {
   return normalized;
 }
 
+
 /**
  * Check that an event exists and accepts responses.
  */
@@ -144,6 +147,7 @@ function requireOpenEvent_(eventId) {
   return event;
 }
 
+
 /**
  * Append multiple rows to a sheet.
  */
@@ -160,6 +164,7 @@ function appendRows_(sheetKey, rows) {
     rows[0].length
   ).setValues(rows);
 }
+
 
 /**
  * Submit a new participant response.
@@ -245,6 +250,7 @@ function submitResponse_(data) {
   }
 }
 
+
 /**
  * Authenticate a participant's private edit token.
  */
@@ -306,6 +312,7 @@ function getResponseForEditing_(data) {
   };
 }
 
+
 /**
  * Replace all availability records for one response.
  */
@@ -339,6 +346,7 @@ function replaceResponseAvailability_(responseId, availability) {
   ).setValues(allRows);
 }
 
+
 /**
  * Update an existing participant response.
  *
@@ -348,12 +356,6 @@ function updateResponse_(data) {
   if (!data || typeof data !== 'object') {
     throw new Error('Response data is required.');
   }
-
-  const name = requireString_(
-    data.name,
-    'Name',
-    APP_CONFIG.LIMITS.MAX_NAME_LENGTH
-  );
 
   const comments = optionalString_(
     data.comments,
@@ -391,9 +393,9 @@ function updateResponse_(data) {
 
     const now = new Date();
 
-    // Update name, comments, and updated_at.
-    sheet.getRange(responseIndex + 1, 3, 1, 2)
-      .setValues([[name, comments]]);
+    // Preserve the original name; update comments only.
+    sheet.getRange(responseIndex + 1, 4)
+      .setValue(comments);
 
     sheet.getRange(responseIndex + 1, 7)
       .setValue(now);
@@ -439,6 +441,7 @@ function authenticateAdmin_(token) {
 
   return true;
 }
+
 
 function calculateOverlapSegments_(participants, totalResponseCount) {
   const boundaries = new Set();
@@ -629,6 +632,7 @@ function getAdminSummary_(data) {
   };
 }
 
+
 function testAvailabilityValidation() {
   const options = getSheetRecords_('TIME_OPTIONS');
 
@@ -688,8 +692,8 @@ function testSubmitResponse() {
 
 function testGetResponseForEditing() {
   const result = getResponseForEditing_({
-    response_id: 'resp_31e11f1c029b4c848ea77afb44ac15a0',
-    edit_token: '23928d4aef4f44c6b616ededc5e220756983669891b641de9448ee6a2e0915d2'
+    response_id: 'resp_052eb9c2691c47688ddd6bec34aa023c',
+    edit_token: '555fa947c2cf4f38a45c9939c8a8be8368fad1cbb498489f8d5e4ce1d7c239d8'
   });
 
   Logger.log(JSON.stringify(result));
@@ -697,8 +701,8 @@ function testGetResponseForEditing() {
 
 function testUpdateResponse() {
   const result = updateResponse_({
-    response_id: 'resp_31e11f1c029b4c848ea77afb44ac15a0',
-    edit_token: '23928d4aef4f44c6b616ededc5e220756983669891b641de9448ee6a2e0915d2',
+    response_id: 'resp_052eb9c2691c47688ddd6bec34aa023c',
+    edit_token: '555fa947c2cf4f38a45c9939c8a8be8368fad1cbb498489f8d5e4ce1d7c239d8',
     name: 'Test Participant Updated',
     comments: 'Updated my availability!',
     availability: [
