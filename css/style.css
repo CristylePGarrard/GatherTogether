@@ -778,33 +778,29 @@ button {
   font-weight: 900;
 }
 
-.time-input-group {
-  display: flex;
-  flex-direction: column;
+
+.time-input-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 6px;
-  min-width: 0;
 }
 
-.time-input-group span {
-  color: #85748f;
-  font-size: 0.76rem;
-  font-weight: 800;
-}
-
-.time-input-group input {
+.time-input-group input,
+.time-input-group select {
   width: 100%;
   min-width: 0;
-  padding: 10px 7px;
+  padding: 10px 3px;
   border: 1px solid #e8dbea;
   border-radius: 10px;
   outline: none;
   background: white;
   color: var(--text);
-  font-size: 0.9rem;
+  font-size: 0.82rem;
   font-weight: 800;
 }
 
-.time-input-group input:focus {
+.time-input-group input:focus,
+.time-input-group select:focus {
   border-color: #b99ad8;
   box-shadow: 0 0 0 3px rgba(185, 154, 216, 0.15);
 }

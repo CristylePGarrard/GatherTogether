@@ -394,6 +394,7 @@ function createAvailabilityCard(option) {
 // Individual time range controls
 // =========================================
 
+
 function createTimeRangeRow(optionId, range, index) {
   const row = document.createElement('div');
   row.className = 'time-range-row';
@@ -402,30 +403,26 @@ function createTimeRangeRow(optionId, range, index) {
   number.className = 'time-range-number';
   number.textContent = String(index + 1);
 
-  const startGroup = createTimeInput(
-    'From',
-    range.start,
-    'start'
-  );
+  const startGroup = createTimeInput('From', range.start, 'start');
 
   const separator = document.createElement('span');
   separator.className = 'time-range-separator';
   separator.textContent = 'to';
 
-  const endGroup = createTimeInput(
-    'Until',
-    range.end,
-    'end'
-  );
+  const endGroup = createTimeInput('Until', range.end, 'end');
 
   const removeButton = document.createElement('button');
   removeButton.type = 'button';
   removeButton.className = 'remove-time-button';
   removeButton.textContent = '×';
-  removeButton.setAttribute('aria-label', `Remove time window ${index + 1}`);
+  removeButton.setAttribute(
+    'aria-label',
+    `Remove time window ${index + 1}`
+  );
 
   removeButton.addEventListener('click', () => {
     removeTimeRange(optionId, range.id);
+    renderDateOptions();
   });
 
   row.append(
@@ -440,22 +437,83 @@ function createTimeRangeRow(optionId, range, index) {
 
 
   function createTimeInput(labelText, value, field) {
-    const group = document.createElement('label');
+    const group = document.createElement('div');
     group.className = 'time-input-group';
 
     const label = document.createElement('span');
     label.textContent = labelText;
 
-    const input = document.createElement('input');
-    input.type = 'time';
-    input.value = value;
-    input.required = true;
+    const controls = document.createElement('div');
+    controls.className = 'time-input-controls';
 
-    input.addEventListener('input', () => {
-      updateTimeRange(optionId, range.id, field, input.value);
+    const hourSelect = document.createElement('select');
+    hourSelect.setAttribute('aria-label', `${labelText} hour`);
+    hourSelect.required = true;
+
+    const hourPlaceholder = document.createElement('option');
+    hourPlaceholder.value = '';
+    hourPlaceholder.textContent = 'Hour';
+    hourSelect.appendChild(hourPlaceholder);
+
+    for (let hour = 1; hour <= 12; hour++) {
+      const option = document.createElement('option');
+      option.value = String(hour);
+      option.textContent = String(hour);
+      hourSelect.appendChild(option);
+    }
+
+    const periodSelect = document.createElement('select');
+    periodSelect.setAttribute('aria-label', `${labelText} AM or PM`);
+    periodSelect.required = true;
+
+    const periodPlaceholder = document.createElement('option');
+    periodPlaceholder.value = '';
+    periodPlaceholder.textContent = 'AM/PM';
+    periodSelect.appendChild(periodPlaceholder);
+
+    ['AM', 'PM'].forEach(period => {
+      const option = document.createElement('option');
+      option.value = period;
+      option.textContent = period;
+      periodSelect.appendChild(option);
     });
 
-    group.append(label, input);
+    // Restore existing values if this row is re-rendered.
+    if (value) {
+      const [hours] = value.split(':');
+      const hour24 = Number(hours);
+
+      hourSelect.value = String(
+        hour24 % 12 || 12
+      );
+
+      periodSelect.value = hour24 >= 12 ? 'PM' : 'AM';
+    }
+
+    function updateSelectedTime() {
+      if (!hourSelect.value || !periodSelect.value) {
+        updateTimeRange(optionId, range.id, field, '');
+        return;
+      }
+
+      let hour = Number(hourSelect.value);
+
+      if (periodSelect.value === 'AM' && hour === 12) {
+        hour = 0;
+      } else if (periodSelect.value === 'PM' && hour !== 12) {
+        hour += 12;
+      }
+
+      const time = `${String(hour).padStart(2, '0')}:00`;
+
+      updateTimeRange(optionId, range.id, field, time);
+    }
+
+    hourSelect.addEventListener('change', updateSelectedTime);
+    periodSelect.addEventListener('change', updateSelectedTime);
+
+    controls.append(hourSelect, periodSelect);
+    group.append(label, controls);
 
     return group;
   }
