@@ -29,7 +29,13 @@ let nextRangeId = 1;
 // Initialize
 // =========================================
 
-document.addEventListener('DOMContentLoaded', loadEvent);
+document.addEventListener('DOMContentLoaded', () => {
+  loadEvent();
+
+  const form = document.getElementById('availability-form');
+
+  form.addEventListener('submit', handleAvailabilitySubmit);
+});
 
 async function loadEvent() {
   const container = document.getElementById('date-options');
@@ -535,4 +541,139 @@ function validateDateRanges(optionId) {
     valid: invalidRanges.size === 0,
     invalidRangeIds: invalidRanges
   };
+}
+
+
+function setSubmissionStatus(message, type = '') {
+  const status = document.getElementById('submission-status');
+
+  status.textContent = message;
+  status.className = `submission-status ${type}`;
+}
+
+
+async function handleAvailabilitySubmit(event) {
+  event.preventDefault();
+
+  const form = document.getElementById('availability-form');
+  const submitButton = document.getElementById('submit-button');
+  const successMessage = document.getElementById('success-message');
+  const successDescription = document.getElementById('success-description');
+  const editLinkContainer = document.getElementById('edit-link-container');
+  const editLink = document.getElementById('edit-response-link');
+
+  const originalButtonText = submitButton.innerHTML;
+
+  try {
+    setSubmissionStatus('');
+
+    if (!eventData) {
+      throw new Error('The event has not finished loading. Please try again.');
+    }
+
+    if (selectedDates.size === 0) {
+      throw new Error('Please select at least one date.');
+    }
+
+    const allDateOptions = [
+      ...eventDateOptions,
+      ...customDateOptions
+    ];
+
+    const availability = [];
+
+    for (const optionId of selectedDates) {
+      const option = allDateOptions.find(
+        item => item.option_id === optionId
+      );
+
+      if (!option) {
+        throw new Error('One of your selected dates could not be found.');
+      }
+
+      // Custom dates are not registered with Google Sheets yet.
+      if (option.is_custom) {
+        throw new Error(
+          'Custom dates are not available for submission yet. ' +
+          'Please choose one of the listed event dates.'
+        );
+      }
+
+      const ranges = availabilityByOption.get(optionId) || [];
+
+      if (ranges.length === 0) {
+        throw new Error('Please add an availability window for each date.');
+      }
+
+      const validation = validateDateRanges(optionId);
+
+      if (!validation.valid) {
+        throw new Error(
+          'Some of your time windows overlap or have an invalid end time.'
+        );
+      }
+
+      for (const range of ranges) {
+        if (!range.start || !range.end) {
+          throw new Error(
+            'Please complete both times for every availability window.'
+          );
+        }
+
+        availability.push({
+          option_id: optionId,
+          available_start: range.start,
+          available_end: range.end
+        });
+      }
+    }
+
+    const name = document.getElementById('guest-name').value.trim();
+    const comments = document.getElementById('guest-comments').value.trim();
+
+    if (!name) {
+      throw new Error('Please enter your name.');
+    }
+
+    const payload = {
+      event_id: EVENT_ID,
+      name,
+      comments,
+      availability
+    };
+
+    submitButton.disabled = true;
+    submitButton.textContent = 'Sending your availability...';
+
+    const result = await apiPost('response.submit', payload);
+
+    // Build the private response-edit link.
+    const privateEditUrl = new URL(window.location.href);
+
+    privateEditUrl.searchParams.set('event_id', EVENT_ID);
+    privateEditUrl.searchParams.set('response_id', result.response_id);
+    privateEditUrl.searchParams.set('edit_token', result.edit_token);
+
+    successDescription.textContent =
+      result.message || 'Your availability was submitted successfully!';
+
+    editLink.href = privateEditUrl.toString();
+    editLinkContainer.hidden = false;
+
+    form.closest('.form-section').hidden = true;
+    successMessage.hidden = false;
+
+    successMessage.scrollIntoView({
+      behavior: 'smooth',
+      block: 'center'
+    });
+
+  } catch (error) {
+    console.error('Submission failed:', error);
+    setSubmissionStatus(error.message, 'error');
+
+  } finally {
+    submitButton.disabled = false;
+    submitButton.innerHTML = originalButtonText;
+  }
 }

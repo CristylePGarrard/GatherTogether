@@ -1082,3 +1082,15 @@ button {
   border-color: #a978df;
   transform: translateY(-2px);
 }
+
+.submission-status {
+  min-height: 1.5em;
+  margin: 0 0 12px;
+  text-align: center;
+  font-size: 0.95rem;
+}
+
+.submission-status.error {
+  color: #c03965;
+  font-weight: 700;
+}
