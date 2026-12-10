@@ -114,10 +114,14 @@ function generateId_(prefix) {
  */
 function validateTimeRange_(start, end) {
   const startTime = validateTime_(start, 'Start time');
-  const endTime = validateTime_(end, 'End time');
+
+  // 24:00 is allowed only as an end time.
+  const endTime = end === '24:00'
+    ? '24:00'
+    : validateTime_(end, 'End time');
 
   const startMinutes = timeToMinutes_(startTime);
-  const endMinutes = effectiveEndMinutes_(startTime, endTime);
+  const endMinutes = timeToMinutes_(endTime);
 
   if (endMinutes <= startMinutes) {
     throw new Error(
@@ -129,6 +133,15 @@ function validateTimeRange_(start, end) {
     start: startTime,
     end: endTime
   };
+}
+
+function timeToMinutes_(time) {
+  if (time === '24:00') {
+    return 1440;
+  }
+
+  const [hours, minutes] = time.split(':').map(Number);
+  return hours * 60 + minutes;
 }
 
 /**
