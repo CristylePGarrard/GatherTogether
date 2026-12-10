@@ -203,6 +203,82 @@
         </div>
     </section>
 
+    <!-- Community availability results -->
+    <section
+            id="public-results-section"
+            class="public-results-section"
+            aria-labelledby="public-results-heading"
+            hidden
+    >
+        <div class="section-heading">
+            <div class="section-icon">🌈</div>
+            <div>
+                <h2 id="public-results-heading">The gathering is coming together!</h2>
+                <p>See how everyone's availability is lining up.</p>
+            </div>
+        </div>
+
+        <div id="public-results-loading" class="results-message">
+            Gathering everyone's availability...
+        </div>
+
+        <div id="public-results-content" hidden>
+
+            <!-- Overall event summary -->
+            <div class="results-overview">
+                <div class="results-stat-card">
+                    <span class="results-stat-icon">💌</span>
+                    <span id="public-response-count" class="results-stat-number">0</span>
+                    <span class="results-stat-label">Responses received</span>
+                </div>
+
+                <div class="results-stat-card">
+                    <span class="results-stat-icon">📅</span>
+                    <span id="public-date-count" class="results-stat-number">0</span>
+                    <span class="results-stat-label">Dates being considered</span>
+                </div>
+            </div>
+
+            <!-- Date comparison chart -->
+            <div class="results-card">
+                <h3>📊 Which dates work best?</h3>
+                <p>How many people are available on each date.</p>
+
+                <div id="date-comparison-chart"></div>
+            </div>
+
+            <!-- Availability heatmap -->
+            <div class="results-card">
+                <h3>🎨 Availability at a glance</h3>
+                <p>Darker colors mean more people are available.</p>
+
+                <div id="availability-heatmap"></div>
+
+                <div class="heatmap-legend">
+                    <span>Fewer people</span>
+                    <span class="legend-gradient"></span>
+                    <span>More people</span>
+                </div>
+            </div>
+
+            <!-- Best time windows -->
+            <div class="results-card">
+                <h3>✨ Best times to get together</h3>
+                <p>These are the time windows with the strongest overlap.</p>
+
+                <div id="best-time-windows"></div>
+            </div>
+
+            <p class="results-update-note">
+                💗 These results are anonymous and update as people respond.
+            </p>
+
+            <p id="public-results-error" class="results-message error" hidden></p>
+
+        </div>
+    </section>
+
+
     <!-- Footer -->
     <footer class="site-footer">
         <div class="footer-sparkles" aria-hidden="true">✧ · ✦ · ✧</div>

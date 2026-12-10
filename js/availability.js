@@ -80,6 +80,7 @@ async function loadEvent() {
 
     // Render the dates returned by the API.
     renderDateOptions();
+    await loadPublicResults();
 
     // If this is a private edit link, load the saved response.
     if (isEditMode) {
@@ -979,6 +980,7 @@ async function handleAvailabilitySubmit(event) {
 
     form.closest('.form-section').hidden = true;
     successMessage.hidden = false;
+    await loadPublicResults();
 
     successMessage.scrollIntoView({
       behavior: 'smooth',
@@ -993,4 +995,260 @@ async function handleAvailabilitySubmit(event) {
     submitButton.disabled = false;
     submitButton.innerHTML = originalButtonText;
   }
+}
+
+
+/**
+ * Load anonymous public availability results.
+ */
+async function loadPublicResults() {
+  const section = document.getElementById('public-results-section');
+  const loading = document.getElementById('public-results-loading');
+  const content = document.getElementById('public-results-content');
+  const errorMessage = document.getElementById('public-results-error');
+
+  if (!section || !eventData) return;
+
+  // Public results remain hidden unless the organizer enables sharing.
+  if (eventData.public_results_enabled !== true) {
+    section.hidden = true;
+    return;
+  }
+
+  section.hidden = false;
+  loading.hidden = false;
+  content.hidden = true;
+  errorMessage.hidden = true;
+
+  try {
+    const results = await apiGet('results.public', {
+      event_id: EVENT_ID
+    });
+
+    renderPublicResults(results);
+
+    loading.hidden = true;
+    content.hidden = false;
+
+  } catch (error) {
+    console.error('Could not load public results:', error);
+
+    loading.hidden = true;
+    errorMessage.textContent =
+      'We could not load the latest availability results. Please refresh the page.';
+    errorMessage.hidden = false;
+  }
+}
+
+
+/**
+ * Render the public results dashboard.
+ */
+function renderPublicResults(data) {
+  const options = data.options || [];
+  const responseCount = data.response_count || 0;
+
+  document.getElementById('public-response-count').textContent =
+    responseCount;
+
+  document.getElementById('public-date-count').textContent =
+    options.length;
+
+  renderDateComparison(options, responseCount);
+  renderAvailabilityHeatmap(options, responseCount);
+  renderBestTimeWindows(options);
+}
+
+
+/**
+ * Render a comparison of available people per date.
+ */
+function renderDateComparison(options, responseCount) {
+  const container = document.getElementById('date-comparison-chart');
+  container.replaceChildren();
+
+  if (!options.length) {
+    container.textContent = 'No availability has been submitted yet.';
+    return;
+  }
+
+  options.forEach(option => {
+    const row = document.createElement('div');
+    row.className = 'date-comparison-row';
+
+    const label = document.createElement('span');
+    label.className = 'date-comparison-label';
+    label.textContent = option.label || option.event_date;
+
+    const barTrack = document.createElement('div');
+    barTrack.className = 'date-comparison-track';
+
+    const bar = document.createElement('div');
+    bar.className = 'date-comparison-bar';
+
+    const count = option.available_count || 0;
+    const percentage = responseCount > 0
+      ? (count / responseCount) * 100
+      : 0;
+
+    bar.style.width = `${percentage}%`;
+
+    barTrack.appendChild(bar);
+
+    const value = document.createElement('span');
+    value.className = 'date-comparison-value';
+    value.textContent = `${count} / ${responseCount}`;
+
+    row.append(label, barTrack, value);
+    container.appendChild(row);
+  });
+}
+
+
+/**
+ * Render a 30-minute availability heatmap.
+ */
+function renderAvailabilityHeatmap(options, responseCount) {
+  const container = document.getElementById('availability-heatmap');
+  container.replaceChildren();
+
+  if (!options.length) {
+    container.textContent = 'Availability will appear here as people respond.';
+    return;
+  }
+
+  const wrapper = document.createElement('div');
+  wrapper.className = 'heatmap-scroll';
+
+  const table = document.createElement('table');
+  table.className = 'availability-heatmap-table';
+
+  const header = document.createElement('thead');
+  const headerRow = document.createElement('tr');
+
+  const dateHeading = document.createElement('th');
+  dateHeading.textContent = 'Date';
+  headerRow.appendChild(dateHeading);
+
+  for (let slot = 0; slot < 48; slot++) {
+    const heading = document.createElement('th');
+
+    // Label every six hours to keep the header readable.
+    if (slot % 12 === 0) {
+      heading.textContent = formatPublicTime(
+        `${String(Math.floor(slot / 2)).padStart(2, '0')}:00`
+      );
+    }
+
+    headerRow.appendChild(heading);
+  }
+
+  header.appendChild(headerRow);
+  table.appendChild(header);
+
+  const body = document.createElement('tbody');
+
+  options.forEach(option => {
+    const row = document.createElement('tr');
+
+    const dateCell = document.createElement('th');
+    dateCell.scope = 'row';
+    dateCell.textContent = option.label || option.event_date;
+    row.appendChild(dateCell);
+
+    const slots = option.slots || [];
+
+    for (let slotIndex = 0; slotIndex < 48; slotIndex++) {
+      const slot = slots[slotIndex];
+      const cell = document.createElement('td');
+
+      const count = slot ? Number(slot.available_count) || 0 : 0;
+      const intensity = responseCount > 0
+        ? Math.round((count / responseCount) * 4)
+        : 0;
+
+      cell.className = `heatmap-cell heatmap-level-${intensity}`;
+      cell.title = slot
+        ? `${formatPublicTime(slot.start)}–${formatPublicTime(slot.end)}: ${count} available`
+        : 'No availability data';
+
+      cell.setAttribute(
+        'aria-label',
+        `${dateCell.textContent}, slot ${slotIndex + 1}: ${count} available`
+      );
+
+      row.appendChild(cell);
+    }
+
+    body.appendChild(row);
+  });
+
+  table.appendChild(body);
+  wrapper.appendChild(table);
+  container.appendChild(wrapper);
+}
+
+
+/**
+ * Render the strongest overlapping time windows.
+ */
+function renderBestTimeWindows(options) {
+  const container = document.getElementById('best-time-windows');
+  container.replaceChildren();
+
+  const windows = [];
+
+  options.forEach(option => {
+    (option.best_windows || []).forEach(window => {
+      windows.push({
+        date: option.label || option.event_date,
+        start: window.start,
+        end: window.end,
+        count: window.available_count || 0
+      });
+    });
+  });
+
+  windows.sort((a, b) => {
+    if (b.count !== a.count) return b.count - a.count;
+    return a.date.localeCompare(b.date);
+  });
+
+  if (!windows.length) {
+    container.textContent =
+      'The best times will appear here as availability comes in.';
+    return;
+  }
+
+  windows.slice(0, 10).forEach(window => {
+    const item = document.createElement('div');
+    item.className = 'best-time-item';
+
+    const date = document.createElement('strong');
+    date.textContent = window.date;
+
+    const time = document.createElement('span');
+    time.textContent =
+      `${formatPublicTime(window.start)} – ${formatPublicTime(window.end)}`;
+
+    const count = document.createElement('span');
+    count.textContent = `${window.count} available`;
+
+    item.append(date, time, count);
+    container.appendChild(item);
+  });
+}
+
+
+/**
+ * Format a 24-hour time for display.
+ */
+function formatPublicTime(time) {
+  if (!time) return '';
+
+  const [hours, minutes] = time.split(':').map(Number);
+  const period = hours >= 12 ? 'PM' : 'AM';
+  const displayHour = hours % 12 || 12;
+
+  return `${displayHour}:${String(minutes).padStart(2, '0')} ${period}`;
 }
