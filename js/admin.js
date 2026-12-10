@@ -249,6 +249,7 @@ function renderDateSummaries() {
   options.forEach(option => {
     const card = createElement('article', 'date-card');
 
+    // Date heading and response count.
     const heading = createElement('div', 'date-card-heading');
 
     const date = createElement(
@@ -265,6 +266,7 @@ function renderDateSummaries() {
 
     heading.append(date, responseLabel);
 
+    // Date summary.
     const details = createElement('div', 'date-card-details');
 
     details.appendChild(
@@ -285,6 +287,7 @@ function renderDateSummaries() {
 
     card.append(heading, details);
 
+    // Strongest overlap windows.
     const bestWindows = option.best_windows || [];
 
     if (bestWindows.length) {
@@ -300,7 +303,7 @@ function renderDateSummaries() {
         const windowLabel = createElement(
           'span',
           'best-window',
-          `${formatTime(window.start)} – ${formatTime(window.end)}`
+          `${formatTime(window.start)} – ${formatTime(window.end)} (${window.available_count} people)`
         );
 
         windowsList.appendChild(windowLabel);
@@ -318,6 +321,7 @@ function renderDateSummaries() {
       );
     }
 
+    // Everyone available indicator.
     if (option.everyone_available) {
       card.appendChild(
         createElement(
@@ -327,6 +331,84 @@ function renderDateSummaries() {
         )
       );
     }
+
+    // Individual guest responses.
+    const participants = option.participants || [];
+
+    const participantDetails = createElement(
+      'details',
+      'participant-details'
+    );
+
+    const participantSummary = createElement(
+      'summary',
+      '',
+      `View individual responses (${participants.length})`
+    );
+
+    participantDetails.appendChild(participantSummary);
+
+    const participantList = createElement(
+      'div',
+      'participant-list'
+    );
+
+    if (!participants.length) {
+      participantList.appendChild(
+        createElement(
+          'p',
+          'empty-message',
+          'No individual availability has been submitted for this date.'
+        )
+      );
+
+    } else {
+      participants.forEach(person => {
+        const participant = createElement(
+          'article',
+          'participant'
+        );
+
+        participant.appendChild(
+          createElement(
+            'strong',
+            'participant-name',
+            person.name || 'Unnamed guest'
+          )
+        );
+
+        const ranges = person.ranges || [];
+
+        const rangeText = ranges.length
+          ? ranges.map(range =>
+              `${formatTime(range.start)} – ${formatTime(range.end)}`
+            ).join(' · ')
+          : 'No availability ranges';
+
+        participant.appendChild(
+          createElement(
+            'p',
+            'participant-ranges',
+            rangeText
+          )
+        );
+
+        if (person.comments) {
+          participant.appendChild(
+            createElement(
+              'p',
+              'participant-comment',
+              `“${person.comments}”`
+            )
+          );
+        }
+
+        participantList.appendChild(participant);
+      });
+    }
+
+    participantDetails.appendChild(participantList);
+    card.appendChild(participantDetails);
 
     container.appendChild(card);
   });

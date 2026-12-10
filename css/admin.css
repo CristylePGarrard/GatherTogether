@@ -559,3 +559,48 @@ h3 {
     align-items: flex-start;
   }
 }
+
+
+/* Individual guest responses */
+
+.participant-details {
+    margin-top: 1.5rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border, #e9e3f1);
+}
+
+.participant-details summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--purple, #7654c8);
+    padding: 0.5rem 0;
+}
+
+.participant-list {
+    display: grid;
+    gap: 0.75rem;
+    margin-top: 1rem;
+}
+
+.participant {
+    padding: 1rem;
+    border-radius: 12px;
+    background: var(--lavender, #eee8ff);
+}
+
+.participant-name {
+    display: block;
+    margin-bottom: 0.5rem;
+}
+
+.participant-ranges {
+    margin: 0;
+    font-size: 0.9rem;
+}
+
+.participant-comment {
+    margin: 0.75rem 0 0;
+    font-size: 0.9rem;
+    font-style: italic;
+    color: var(--muted, #777184);
+}
