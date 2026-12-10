@@ -112,18 +112,18 @@ function generateId_(prefix) {
 /**
  * Normalize a time range.
  */
+
 function validateTimeRange_(start, end) {
   const startTime = validateTime_(start, 'Start time');
 
-  // 24:00 is allowed only as an end time.
   const endTime = end === '24:00'
     ? '24:00'
     : validateTime_(end, 'End time');
 
-  const startMinutes = timeToMinutes_(startTime);
-  const endMinutes = timeToMinutes_(endTime);
-
-  if (endMinutes <= startMinutes) {
+  if (
+    timeToMinutes_(endTime) <=
+    timeToMinutes_(startTime)
+  ) {
     throw new Error(
       'End time must be later than start time.'
     );
@@ -135,6 +135,7 @@ function validateTimeRange_(start, end) {
   };
 }
 
+
 function timeToMinutes_(time) {
   if (time === '24:00') {
     return 1440;
@@ -143,6 +144,7 @@ function timeToMinutes_(time) {
   const [hours, minutes] = time.split(':').map(Number);
   return hours * 60 + minutes;
 }
+
 
 /**
  * Convert a sheet row into an object using headers.
@@ -190,10 +192,7 @@ function getSheetRecords_(sheetKey) {
     .map(row => rowToObject_(headers, row));
 }
 
-function timeToMinutes_(time) {
-  const [hours, minutes] = time.split(':').map(Number);
-  return hours * 60 + minutes;
-}
+
 
 function effectiveEndMinutes_(start, end) {
   const startMinutes = timeToMinutes_(start);

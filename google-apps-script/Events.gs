@@ -13,6 +13,7 @@
  *   event_id: "birthday-2026",
  *   title: "Birthday Hangout",
  *   description: "Let's find a time to celebrate!",
+ *   public_results_enabled: null,
  *   timezone: "America/Denver",
  *   status: "open"
  * }
@@ -95,12 +96,14 @@ function createEvent_(data) {
   }
 }
 
+
 /**
  * Retrieve a public event and its candidate dates.
  *
  * No private response or organizer information
  * is returned by this function.
  */
+
 function getEventPublic_(eventId) {
   const id = requireString_(
     eventId,
@@ -134,9 +137,52 @@ function getEventPublic_(eventId) {
       description: event.description,
       timezone: event.timezone,
       status: event.status,
+
+      public_results_enabled:
+        event.public_results_enabled === true ||
+        String(event.public_results_enabled).toLowerCase() === 'true',
+
       options: options
     }
   };
+}
+
+
+/**
+ * Test the public event lookup.
+ *
+ * Verifies that the event can be found and that
+ * public_results_enabled is returned as a boolean.
+ */
+function testGetEventPublic() {
+  const eventId = 'birthday-2026';
+
+  const result = getEventPublic_(eventId);
+
+  Logger.log(
+    JSON.stringify(result, null, 2)
+  );
+
+  // Verify the response structure.
+  if (!result.success || !result.data) {
+    throw new Error('Public event lookup failed.');
+  }
+
+  if (result.data.event_id !== eventId) {
+    throw new Error('The returned event ID does not match.');
+  }
+
+  if (typeof result.data.public_results_enabled !== 'boolean') {
+    throw new Error('public_results_enabled must be a boolean.');
+  }
+
+  Logger.log('PASS: Public event lookup succeeded.');
+  Logger.log(
+    'PASS: public_results_enabled = ' +
+    result.data.public_results_enabled
+  );
+
+  return result;
 }
 
 /**
@@ -261,7 +307,7 @@ function seedBirthdayEvent() {
 function testAddBirthdayDate() {
   return addTimeOption_({
     event_id: 'birthday-2026',
-    event_date: '2026-12-19',
-    label: 'Saturday'
+    event_date: '2026-12-21',
+    label: 'Monday'
   });
 }

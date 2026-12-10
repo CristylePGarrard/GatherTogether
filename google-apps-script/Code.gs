@@ -29,6 +29,12 @@ function doGet(e) {
         result = getEventPublic_(params.event_id);
         break;
 
+      case 'results.public':
+        result = getPublicResults_({
+          event_id: params.event_id
+        });
+        break;
+
       default:
         return createApiOutput_({
           success: false,
@@ -36,7 +42,7 @@ function doGet(e) {
             code: 'UNKNOWN_ACTION',
             message: 'The requested API action does not exist.'
           }
-        }, params.callback);
+        }, 400, params.callback);
 
     }
 
@@ -52,6 +58,133 @@ function doGet(e) {
         message: error.message || 'The request could not be completed.'
       }
     }, 400, e && e.parameter && e.parameter.callback);
+  }
+}
+
+/**
+ * Test the public results GET route while results are disabled.
+ */
+function testPublicResultsRoute() {
+  const eventId = 'birthday-2026';
+
+  const result = doGet({
+    parameter: {
+      action: 'results.public',
+      event_id: eventId
+    }
+  });
+
+  const response = JSON.parse(result.getContent());
+
+  Logger.log(JSON.stringify(response, null, 2));
+
+  if (response.success !== false) {
+    throw new Error('Expected public results to be blocked.');
+  }
+
+  if (
+    response.error.message !==
+    'Public results are not enabled for this event.'
+  ) {
+    throw new Error('Unexpected error response.');
+  }
+
+  Logger.log(
+    'PASS: Public results are blocked while disabled.'
+  );
+}
+
+
+/**
+ * Test the public results GET route while enabled.
+ *
+ * Temporarily enables public results and restores
+ * the original setting after the test.
+ */
+function testPublicResultsRouteEnabled() {
+  const eventId = 'birthday-2026';
+  const sheet = getSheet_('EVENTS');
+  const rows = sheet.getDataRange().getValues();
+
+  const headers = rows[0];
+  const eventIdIndex = headers.indexOf('event_id');
+  const enabledIndex = headers.indexOf('public_results_enabled');
+
+  if (eventIdIndex === -1 || enabledIndex === -1) {
+    throw new Error('Required Events columns were not found.');
+  }
+
+  const eventRowIndex = rows.findIndex(
+    (row, index) =>
+      index > 0 && row[eventIdIndex] === eventId
+  );
+
+  if (eventRowIndex === -1) {
+    throw new Error('Event not found.');
+  }
+
+  const originalValue = rows[eventRowIndex][enabledIndex];
+
+  try {
+    // Temporarily enable public results.
+    sheet.getRange(eventRowIndex + 1, enabledIndex + 1)
+      .setValue(true);
+
+    const result = doGet({
+      parameter: {
+        action: 'results.public',
+        event_id: eventId
+      }
+    });
+
+    const response = JSON.parse(result.getContent());
+
+    Logger.log(JSON.stringify(response, null, 2));
+
+    if (!response.success || !response.data) {
+      throw new Error('Expected public results to be returned.');
+    }
+
+    if (!Array.isArray(response.data.options)) {
+      throw new Error('Expected an options array.');
+    }
+
+    response.data.options.forEach(option => {
+      if (!Array.isArray(option.slots)) {
+        throw new Error('An option is missing its slots.');
+      }
+
+      if (option.slots.length !== 48) {
+        throw new Error('Expected 48 half-hour slots per date.');
+      }
+    });
+
+    const serialized = JSON.stringify(response.data);
+
+    const forbiddenFields = [
+      'response_id',
+      'participant_ids',
+      'edit_token',
+      'comments',
+      'participants'
+    ];
+
+    forbiddenFields.forEach(field => {
+      if (serialized.includes('"' + field + '"')) {
+        throw new Error(
+          'Privacy check failed: found ' + field
+        );
+      }
+    });
+
+    Logger.log('PASS: Public results returned through GET.');
+    Logger.log('PASS: All dates contain 48 half-hour slots.');
+    Logger.log('PASS: No private fields were exposed.');
+
+  } finally {
+    // Restore the original visibility setting.
+    sheet.getRange(eventRowIndex + 1, enabledIndex + 1)
+      .setValue(originalValue);
   }
 }
 
@@ -91,6 +224,10 @@ function doPost(e) {
         result = getAdminSummary_(request);
         break;
 
+      case 'admin.publicResults.update':
+        result = updatePublicResultsSetting_(request);
+        break;
+
       default:
         return createApiOutput_({
           success: false,
@@ -98,7 +235,7 @@ function doPost(e) {
             code: 'UNKNOWN_ACTION',
             message: 'The requested API action does not exist.'
           }
-        }, null, params.callback);
+        }, 400);
     }
 
     return createApiOutput_(result);
@@ -115,6 +252,7 @@ function doPost(e) {
     }, 400);
   }
 }
+
 
 /**
  * Check that the API can access its spreadsheet
@@ -152,6 +290,7 @@ function getHealth_() {
   };
 }
 
+
 /**
  * Format a consistent API response.
  *
@@ -186,6 +325,7 @@ function createApiOutput_(payload, statusCode, callback) {
 
   return output;
 }
+
 
 /**
  * Log technical errors for debugging without
