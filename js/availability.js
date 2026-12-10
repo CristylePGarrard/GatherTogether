@@ -194,7 +194,9 @@ function renderDateOptions() {
   const allDateOptions = [
     ...eventDateOptions,
     ...customDateOptions
-  ];
+  ].sort((a, b) => {
+    return a.event_date.localeCompare(b.event_date);
+  });
 
   allDateOptions.forEach(option => {
     const date = formatEventDate(option.event_date);
@@ -793,9 +795,10 @@ async function handleAvailabilitySubmit(event) {
         edit_token: EDIT_TOKEN
       };
 
-      console.log('EDIT UPDATE PAYLOAD:', updatePayload);
-
       result = await apiPost('response.update', updatePayload);
+
+    } else {
+      result = await apiPost('response.submit', payload);
     }
 
     // Keep the original private edit link when updating.
