@@ -1,0 +1,351 @@
+/**
+ * GatherTogether Organizer Dashboard
+ */
+
+const EVENT_ID =
+  new URLSearchParams(window.location.search)
+    .get('event_id') || 'birthday-2026';
+
+let adminToken = null;
+let currentEvent = null;
+let currentSummary = null;
+
+
+// --------------------------------------------------
+// DOM helpers
+// --------------------------------------------------
+
+function getElement(id) {
+  return document.getElementById(id);
+}
+
+function showMessage(elementId, message, type = '') {
+  const element = getElement(elementId);
+
+  element.textContent = message;
+  element.className = `message ${type}`.trim();
+}
+
+function createElement(tag, className, text) {
+  const element = document.createElement(tag);
+
+  if (className) element.className = className;
+  if (text !== undefined) element.textContent = text;
+
+  return element;
+}
+
+
+// --------------------------------------------------
+// Login
+// --------------------------------------------------
+
+getElement('login-form').addEventListener('submit', async event => {
+  event.preventDefault();
+
+  const token = getElement('admin-token').value.trim();
+  const button = getElement('login-button');
+
+  if (!token) return;
+
+  button.disabled = true;
+  button.textContent = 'Opening dashboard...';
+
+  showMessage('login-message', '');
+
+  try {
+    adminToken = token;
+
+    await loadDashboard();
+
+    getElement('login-section').hidden = true;
+    getElement('dashboard-section').hidden = false;
+
+  } catch (error) {
+    adminToken = null;
+
+    showMessage(
+      'login-message',
+      error.message || 'Could not open the dashboard.',
+      'error'
+    );
+
+  } finally {
+    button.disabled = false;
+    button.innerHTML = 'Open my dashboard <span>→</span>';
+  }
+});
+
+
+// --------------------------------------------------
+// Dashboard loading
+// --------------------------------------------------
+
+async function loadDashboard() {
+  // The admin summary requires organizer authentication.
+  currentSummary = await apiPost('admin.summary', {
+    event_id: EVENT_ID,
+    admin_token: adminToken
+  });
+
+  // This public event lookup includes the current sharing setting.
+  currentEvent = await apiGet('event.get', {
+    event_id: EVENT_ID
+  });
+
+  renderDashboard();
+}
+
+
+function renderDashboard() {
+  const summary = currentSummary;
+  const event = currentEvent;
+
+  getElement('event-title').textContent =
+    event.title || 'Your event';
+
+  getElement('event-description').textContent =
+    event.description || '';
+
+  getElement('response-count').textContent =
+    summary.response_count ?? 0;
+
+  getElement('date-count').textContent =
+    summary.options?.length ?? 0;
+
+  getElement('event-status').textContent =
+    event.status || 'Unknown';
+
+  renderSharingSetting();
+  renderDateSummaries();
+}
+
+
+// --------------------------------------------------
+// Public results setting
+// --------------------------------------------------
+
+function renderSharingSetting() {
+  const enabled = currentEvent.public_results_enabled === true;
+
+  getElement('public-results-toggle').checked = enabled;
+
+  updateSharingStatus(enabled);
+}
+
+
+function updateSharingStatus(enabled) {
+  const status = getElement('sharing-status');
+
+  status.textContent = enabled ? 'Visible to guests' : 'Private';
+  status.className = enabled
+    ? 'status-pill enabled'
+    : 'status-pill disabled';
+}
+
+
+getElement('public-results-toggle').addEventListener(
+  'change',
+  async event => {
+    const toggle = event.target;
+    const enabled = toggle.checked;
+
+    toggle.disabled = true;
+
+    showMessage(
+      'sharing-message',
+      'Updating sharing settings...'
+    );
+
+    try {
+      const result = await apiPost(
+        'admin.publicResults.update',
+        {
+          event_id: EVENT_ID,
+          admin_token: adminToken,
+          enabled
+        }
+      );
+
+      currentEvent.public_results_enabled =
+        result.public_results_enabled;
+
+      updateSharingStatus(result.public_results_enabled);
+
+      showMessage(
+        'sharing-message',
+        result.message || 'Sharing settings updated.',
+        'success'
+      );
+
+    } catch (error) {
+      // Restore the previous setting if the update fails.
+      toggle.checked =
+        currentEvent.public_results_enabled === true;
+
+      showMessage(
+        'sharing-message',
+        error.message || 'Could not update sharing settings.',
+        'error'
+      );
+
+    } finally {
+      toggle.disabled = false;
+    }
+  }
+);
+
+
+// --------------------------------------------------
+// Availability summaries
+// --------------------------------------------------
+
+function formatDate(dateString) {
+  // Use midday to avoid timezone date shifts.
+  const date = new Date(`${dateString}T12:00:00`);
+
+  return date.toLocaleDateString(undefined, {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric'
+  });
+}
+
+
+function formatTime(timeString) {
+  const [hours, minutes] = timeString.split(':').map(Number);
+
+  if (hours === 24) return '12:00 AM (next day)';
+
+  const date = new Date();
+  date.setHours(hours, minutes, 0, 0);
+
+  return date.toLocaleTimeString([], {
+    hour: 'numeric',
+    minute: '2-digit'
+  });
+}
+
+
+function renderDateSummaries() {
+  const container = getElement('date-summaries');
+
+  container.replaceChildren();
+
+  const options = currentSummary.options || [];
+
+  if (!options.length) {
+    container.appendChild(
+      createElement(
+        'p',
+        'empty-message',
+        'No dates have been configured for this event yet.'
+      )
+    );
+
+    return;
+  }
+
+  options.forEach(option => {
+    const card = createElement('article', 'date-card');
+
+    const heading = createElement('div', 'date-card-heading');
+
+    const date = createElement(
+      'h3',
+      '',
+      formatDate(option.event_date)
+    );
+
+    const responseLabel = createElement(
+      'span',
+      'date-response-count',
+      `${option.available_count} available`
+    );
+
+    heading.append(date, responseLabel);
+
+    const details = createElement('div', 'date-card-details');
+
+    details.appendChild(
+      createElement(
+        'span',
+        '',
+        `${option.response_count} responses received`
+      )
+    );
+
+    details.appendChild(
+      createElement(
+        'span',
+        '',
+        `Best overlap: ${option.max_available_count || 0} people`
+      )
+    );
+
+    card.append(heading, details);
+
+    const bestWindows = option.best_windows || [];
+
+    if (bestWindows.length) {
+      const windowsHeading = createElement(
+        'p',
+        'best-window-heading',
+        'Strongest overlap'
+      );
+
+      const windowsList = createElement('div', 'best-windows');
+
+      bestWindows.forEach(window => {
+        const windowLabel = createElement(
+          'span',
+          'best-window',
+          `${formatTime(window.start)} – ${formatTime(window.end)}`
+        );
+
+        windowsList.appendChild(windowLabel);
+      });
+
+      card.append(windowsHeading, windowsList);
+
+    } else {
+      card.appendChild(
+        createElement(
+          'p',
+          'no-overlap',
+          'No overlapping availability yet.'
+        )
+      );
+    }
+
+    if (option.everyone_available) {
+      card.appendChild(
+        createElement(
+          'p',
+          'everyone-label',
+          '🎉 Everyone is available!'
+        )
+      );
+    }
+
+    container.appendChild(card);
+  });
+}
+
+
+// --------------------------------------------------
+// Sign out
+// --------------------------------------------------
+
+getElement('logout-button').addEventListener('click', () => {
+  adminToken = null;
+  currentEvent = null;
+  currentSummary = null;
+
+  getElement('admin-token').value = '';
+
+  getElement('dashboard-section').hidden = true;
+  getElement('login-section').hidden = false;
+
+  showMessage('login-message', 'You have signed out.', 'success');
+});

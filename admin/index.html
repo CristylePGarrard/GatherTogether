@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#7655c7">
+
+    <title>Organizer Dashboard | GatherTogether</title>
+
+    <link rel="stylesheet" href="../css/admin.css">
+
+    <script src="../js/api.js" defer></script>
+    <script src="../js/admin.js" defer></script>
+</head>
+
+<body>
+<div class="admin-shell">
+
+    <header class="admin-header">
+        <a class="brand" href="../index.html">
+            <span class="brand-mark">✦</span>
+            <span>GatherTogether</span>
+        </a>
+
+        <span class="admin-label">Organizer space</span>
+    </header>
+
+    <main>
+
+        <!-- Login -->
+        <section id="login-section" class="login-section">
+            <div class="welcome-icon">🌈</div>
+
+            <p class="eyebrow">THE ORGANIZER'S CORNER</p>
+            <h1>Welcome back!</h1>
+
+            <p class="intro">
+                Your event is coming together. Sign in to see how
+                everyone's availability is lining up.
+            </p>
+
+            <form id="login-form">
+                <label for="admin-token">Organizer access key</label>
+
+                <input
+                        type="password"
+                        id="admin-token"
+                        name="admin-token"
+                        autocomplete="current-password"
+                        placeholder="Enter your secret key"
+                        required
+                >
+
+                <button type="submit" id="login-button" class="primary-button">
+                    Open my dashboard <span>→</span>
+                </button>
+            </form>
+
+            <p id="login-message" class="message" role="status"></p>
+        </section>
+
+
+        <!-- Dashboard -->
+        <section id="dashboard-section" hidden>
+
+            <div class="dashboard-heading">
+                <div>
+                    <p class="eyebrow">YOUR EVENT</p>
+                    <h1 id="event-title">Event Dashboard</h1>
+                    <p id="event-description" class="intro"></p>
+                </div>
+
+                <button id="logout-button" class="secondary-button">
+                    Sign out
+                </button>
+            </div>
+
+
+            <!-- Overview -->
+            <div class="overview-grid">
+
+                <article class="overview-card">
+                    <span class="overview-icon">👋</span>
+                    <p class="overview-label">Responses received</p>
+                    <p id="response-count" class="overview-number">—</p>
+                </article>
+
+                <article class="overview-card">
+                    <span class="overview-icon">📅</span>
+                    <p class="overview-label">Dates to consider</p>
+                    <p id="date-count" class="overview-number">—</p>
+                </article>
+
+                <article class="overview-card">
+                    <span class="overview-icon">✨</span>
+                    <p class="overview-label">Event status</p>
+                    <p id="event-status" class="overview-number status-text">—</p>
+                </article>
+
+            </div>
+
+
+            <!-- Public results setting -->
+            <section class="dashboard-panel sharing-panel">
+
+                <div class="panel-heading">
+                    <div>
+                        <p class="eyebrow">SHARING SETTINGS</p>
+                        <h2>Community results</h2>
+                    </div>
+
+                    <span id="sharing-status" class="status-pill">
+              Loading
+            </span>
+                </div>
+
+                <p>
+                    Let guests see an anonymous, live overview of everyone's
+                    availability. Names and individual responses remain private.
+                </p>
+
+                <label class="toggle-row" for="public-results-toggle">
+            <span>
+              <strong>Show public results</strong>
+              <small>Guests can see the availability overview.</small>
+            </span>
+
+                    <span class="switch">
+              <input
+                      type="checkbox"
+                      id="public-results-toggle"
+              >
+              <span class="switch-slider"></span>
+            </span>
+                </label>
+
+                <p id="sharing-message" class="message" role="status"></p>
+
+            </section>
+
+
+            <!-- Date summaries -->
+            <section class="dates-section">
+
+                <div class="section-heading">
+                    <div>
+                        <p class="eyebrow">THE POSSIBILITIES</p>
+                        <h2>Availability by date</h2>
+                    </div>
+                </div>
+
+                <p class="section-intro">
+                    A quick look at how many people can make each date and
+                    where the strongest overlap currently sits.
+                </p>
+
+                <div id="date-summaries" class="date-list">
+                    <p class="loading-message">Loading availability...</p>
+                </div>
+
+            </section>
+
+            <footer class="dashboard-footer">
+                <span>Made for getting together <span>♥</span></span>
+                <span>GatherTogether</span>
+            </footer>
+
+        </section>
+
+    </main>
+</div>
+</body>
+</html>
