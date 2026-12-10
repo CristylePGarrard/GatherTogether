@@ -36,7 +36,7 @@ function doGet(e) {
             code: 'UNKNOWN_ACTION',
             message: 'The requested API action does not exist.'
           }
-        }, null, params.callback);
+        }, params.callback);
 
     }
 
@@ -98,8 +98,7 @@ function doPost(e) {
             code: 'UNKNOWN_ACTION',
             message: 'The requested API action does not exist.'
           }
-        }, 400);
-
+        }, null, params.callback);
     }
 
     return createApiOutput_(result);

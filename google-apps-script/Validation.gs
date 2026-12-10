@@ -50,6 +50,7 @@ function validateEventStatus_(status) {
   return status;
 }
 
+
 /**
  * Validate an ISO calendar date (YYYY-MM-DD).
  *
@@ -85,6 +86,7 @@ function validateDate_(value) {
   return dateString;
 }
 
+
 /**
  * Validate a time in 24-hour HH:mm format.
  */
@@ -106,6 +108,7 @@ function generateId_(prefix) {
   return `${prefix}_${Utilities.getUuid().replace(/-/g, '')}`;
 }
 
+
 /**
  * Normalize a time range.
  */
@@ -113,7 +116,10 @@ function validateTimeRange_(start, end) {
   const startTime = validateTime_(start, 'Start time');
   const endTime = validateTime_(end, 'End time');
 
-  if (startTime >= endTime) {
+  const startMinutes = timeToMinutes_(startTime);
+  const endMinutes = effectiveEndMinutes_(startTime, endTime);
+
+  if (endMinutes <= startMinutes) {
     throw new Error(
       'End time must be later than start time.'
     );
@@ -152,6 +158,7 @@ function rowToObject_(headers, row) {
   return result;
 }
 
+
 /**
  * Retrieve all records from a sheet as objects.
  */
@@ -168,4 +175,21 @@ function getSheetRecords_(sheetKey) {
   return values.slice(1)
     .filter(row => row.some(value => value !== ''))
     .map(row => rowToObject_(headers, row));
+}
+
+function timeToMinutes_(time) {
+  const [hours, minutes] = time.split(':').map(Number);
+  return hours * 60 + minutes;
+}
+
+function effectiveEndMinutes_(start, end) {
+  const startMinutes = timeToMinutes_(start);
+  let endMinutes = timeToMinutes_(end);
+
+  // Midnight as an end time means the end of this calendar day.
+  if (endMinutes === 0 && startMinutes > 0) {
+    endMinutes = 1440;
+  }
+
+  return endMinutes;
 }

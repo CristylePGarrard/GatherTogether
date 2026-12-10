@@ -1,990 +1,793 @@
 
-/* =========================================
-   GatherTogether — Date & Availability UI
-   ========================================= */
-
-// =========================================
-// Event data
-// =========================================
-
-const EVENT_ID =
-  new URLSearchParams(window.location.search).get('event_id')
-  || 'birthday-2026';
-
-let eventData = null;
-let eventDateOptions = [];
-
-// Private response-edit information from the URL.
-const urlParams = new URLSearchParams(window.location.search);
-const RESPONSE_ID = urlParams.get('response_id');
-const EDIT_TOKEN = urlParams.get('edit_token');
-
-const isEditMode = Boolean(RESPONSE_ID && EDIT_TOKEN);
-
-// Selected dates and their individual time ranges.
-const selectedDates = new Set();
-const availabilityByOption = new Map();
-let expandedDate = null;
-let customDateOptions = [];
+/**
+ * GatherTogether Response Management
+ *
+ * Handles participant submissions, private editing,
+ * and organizer availability summaries.
+ */
 
 
-const MAX_RANGES_PER_DATE = 10;
-
-let nextRangeId = 1;
-
-
-// =========================================
-// Initialize
-// =========================================
-
-document.addEventListener('DOMContentLoaded', () => {
-  loadEvent();
-
-  const notAvailableCheckbox =
-    document.getElementById('not-available');
-
-  notAvailableCheckbox.addEventListener(
-    'change',
-    handleNotAvailableChange
+/**
+ * Hash a private token using SHA-256.
+ */
+function hashToken_(token) {
+  const digest = Utilities.computeDigest(
+    Utilities.DigestAlgorithm.SHA_256,
+    token,
+    Utilities.Charset.UTF_8
   );
 
-  const form = document.getElementById('availability-form');
-
-  form.addEventListener('submit', handleAvailabilitySubmit);
-});
-
-async function loadEvent() {
-  const container = document.getElementById('date-options');
-
-  try {
-    container.textContent = 'Loading available dates...';
-
-    eventData = await apiGet('event.get', {
-      event_id: EVENT_ID
-    });
-
-    // Store the dates returned by Google Sheets.
-    eventDateOptions = eventData.options || [];
-
-    // Update the event information on the page.
-    const title = document.getElementById('event-title');
-    const description = document.getElementById('event-description');
-
-    if (title) {
-      title.textContent = eventData.title;
-    }
-
-    if (description) {
-      description.textContent = eventData.description || '';
-    }
-
-    // Render the dates returned by the API.
-    renderDateOptions();
-
-    // If this is a private edit link, load the saved response.
-    if (isEditMode) {
-      await loadExistingResponse();
-    } else if (RESPONSE_ID || EDIT_TOKEN) {
-      throw new Error('This edit link is incomplete. Please use your original link.');
-    }
-
-  } catch (error) {
-    console.error('Could not load event:', error);
-
-    container.textContent =
-      'Oops! We could not load the event dates. Please refresh and try again.';
-  }
+  return digest.map(byte =>
+    ('0' + ((byte + 256) % 256).toString(16)).slice(-2)
+  ).join('');
 }
 
+/**
+ * Generate a private edit token.
+ */
+function generateEditToken_() {
+  return Utilities.getUuid().replace(/-/g, '') +
+    Utilities.getUuid().replace(/-/g, '');
+}
 
-async function loadExistingResponse() {
-  try {
-    setSubmissionStatus('Loading your saved response...');
+/**
+ * Validate and normalize submitted availability.
+ *
+ * Expected:
+ * [
+ *   {
+ *     option_id: "opt_123",
+ *     available_start: "13:00",
+ *     available_end: "17:00"
+ *   }
+ * ]
+ */
 
-    const response = await apiPost('response.get', {
-      response_id: RESPONSE_ID,
-      edit_token: EDIT_TOKEN
-    });
+function validateAvailability_(eventId, availability, notAvailable) {
+  if (!Array.isArray(availability)) {
+    throw new Error('Invalid availability information.');
+  }
 
-    // Restore the original name.
-    const nameInput = document.getElementById('guest-name');
-    nameInput.value = response.name || '';
-    nameInput.readOnly = true;
+  if (notAvailable === true) {
+    if (availability.length > 0) {
+      throw new Error(
+        'A response cannot include dates and also say unavailable for all dates.'
+      );
+    }
 
-    // Restore comments.
-    document.getElementById('guest-comments').value =
-      response.comments || '';
+    return [];
+  }
 
-    // Restore the unavailable checkbox.
-    const notAvailableCheckbox =
-      document.getElementById('not-available');
-
-    notAvailableCheckbox.checked =
-      response.availability.length === 0;
-
-    // Restore all previously selected dates and time ranges.
-    const groupedAvailability = new Map();
-
-    response.availability.forEach(item => {
-      if (!groupedAvailability.has(item.option_id)) {
-        groupedAvailability.set(item.option_id, []);
-      }
-
-      groupedAvailability.get(item.option_id).push({
-        id: nextRangeId++,
-        start: item.available_start,
-        end: item.available_end
-      });
-    });
-
-    groupedAvailability.forEach((ranges, optionId) => {
-      selectedDates.add(optionId);
-      availabilityByOption.set(optionId, ranges);
-    });
-
-    // Expand the first previously selected date.
-    expandedDate = groupedAvailability.size
-      ? groupedAvailability.keys().next().value
-      : null;
-
-    renderDateOptions();
-
-    // Update the page to make it clear this is an edit.
-    document.getElementById('availability-heading').textContent =
-      'Update your availability';
-
-    document.getElementById('submit-button').textContent =
-      'Save my changes';
-
-    setSubmissionStatus('');
-
-  } catch (error) {
-    console.error('Could not load saved response:', error);
-
-    setSubmissionStatus(
-      'We could not load your saved response. Please check that you are using your original edit link.',
-      'error'
+  if (availability.length === 0) {
+    throw new Error(
+      'Please select at least one date or choose the not available option.'
     );
-
-    document.getElementById('submit-button').disabled = true;
-  }
-}
-
-function handleNotAvailableChange() {
-  const checkbox = document.getElementById('not-available');
-
-  if (checkbox.checked) {
-    // Clear any previously selected dates and times.
-    selectedDates.clear();
-    availabilityByOption.clear();
-    expandedDate = null;
   }
 
-  clearValidationErrors();
-  renderDateOptions();
-}
+  // Keep the rest of your existing function below this point.
 
-// =========================================
-// Date formatting
-// =========================================
+  const options = getSheetRecords_('TIME_OPTIONS')
+    .filter(option => option.event_id === eventId);
 
-function formatEventDate(dateString) {
-  // Use noon UTC to avoid date shifting across time zones.
-  const date = new Date(`${dateString}T12:00:00Z`);
+  const optionMap = {};
 
-  return {
-    weekday: new Intl.DateTimeFormat('en-US', {
-      weekday: 'long',
-      timeZone: 'UTC'
-    }).format(date),
-
-    month: new Intl.DateTimeFormat('en-US', {
-      month: 'short',
-      timeZone: 'UTC'
-    }).format(date),
-
-    day: new Intl.DateTimeFormat('en-US', {
-      day: 'numeric',
-      timeZone: 'UTC'
-    }).format(date)
-  };
-}
-
-
-// =========================================
-// Render candidate date buttons
-// =========================================
-
-
-function renderDateOptions() {
-  const container = document.getElementById('date-options');
-  container.replaceChildren();
-
-  const allDateOptions = [
-    ...eventDateOptions,
-    ...customDateOptions
-  ].sort((a, b) => {
-    return a.event_date.localeCompare(b.event_date);
+  options.forEach(option => {
+    optionMap[option.option_id] = option;
   });
 
-  const isNotAvailable =
-    document.getElementById('not-available').checked;
-
-  container.classList.toggle(
-    'not-available-selected',
-    isNotAvailable
-  );
-
-  allDateOptions.forEach(option => {
-    const date = formatEventDate(option.event_date);
-    const isSelected = selectedDates.has(option.option_id);
-    const isExpanded = expandedDate === option.option_id;
-
-    const wrapper = document.createElement('div');
-    wrapper.dataset.optionId = option.option_id;
-    wrapper.className = `date-option-wrapper${isSelected ? ' selected' : ''}`;
-
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.disabled = isNotAvailable;
-    button.className = `date-option${isSelected ? ' selected' : ''}`;
-    button.setAttribute('aria-pressed', String(isSelected));
-    button.setAttribute('aria-expanded', String(isExpanded));
-
-    const weekday = document.createElement('span');
-    weekday.className = 'date-option-weekday';
-    weekday.textContent = date.weekday;
-
-    const day = document.createElement('span');
-    day.className = 'date-option-day';
-    day.textContent = date.day;
-
-    const month = document.createElement('span');
-    month.className = 'date-option-month';
-    month.textContent = date.month;
-
-    const check = document.createElement('span');
-    check.className = 'date-option-check';
-    check.textContent = isSelected ? '✓' : '+';
-
-    button.append(weekday, day, month, check);
-
-    button.addEventListener('click', () => {
-      if (!selectedDates.has(option.option_id)) {
-        selectedDates.add(option.option_id);
-        availabilityByOption.set(option.option_id, [createTimeRange()]);
-        expandedDate = option.option_id;
-      } else if (expandedDate === option.option_id) {
-        expandedDate = null;
-      } else {
-        expandedDate = option.option_id;
-      }
-
-      renderDateOptions();
-    });
-
-    wrapper.appendChild(button);
-
-    if (isExpanded) {
-      wrapper.appendChild(createInlineAvailabilityPanel(option));
+  const normalized = availability.map(item => {
+    if (!item || typeof item !== 'object') {
+      throw new Error('Invalid availability entry.');
     }
 
-    container.appendChild(wrapper);
-  });
-
-  // Add this button once, below all date options.
-  const addDateButton = document.createElement('button');
-  addDateButton.disabled = isNotAvailable;
-  addDateButton.type = 'button';
-  addDateButton.className = 'add-date-button';
-  addDateButton.textContent = '＋ Add another date';
-
-  addDateButton.addEventListener('click', addCustomDate);
-
-  container.appendChild(addDateButton);
-}
-
-function addCustomDate() {
-  const dateInput = document.createElement('input');
-  dateInput.type = 'date';
-  dateInput.min = new Date().toISOString().split('T')[0];
-
-  dateInput.addEventListener('change', () => {
-    const selectedDate = dateInput.value;
-
-    if (!selectedDate) return;
-
-    const allDateOptions = [
-      ...eventDateOptions,
-      ...customDateOptions
-    ];
-
-    const alreadyExists = allDateOptions.some(
-      option => option.event_date === selectedDate
+    const optionId = requireString_(
+      item.option_id,
+      'Date option',
+      100
     );
 
-    if (alreadyExists) {
-      alert('That date is already on the list!');
-      return;
+    if (!optionMap[optionId]) {
+      throw new Error('One of the selected dates is invalid.');
     }
 
-    const newOption = {
-      option_id: `custom-${Date.now()}`,
-      event_date: selectedDate,
-      is_custom: true
+    const range = validateTimeRange_(
+      item.available_start,
+      item.available_end
+    );
+
+    return {
+      option_id: optionId,
+      available_start: range.start,
+      available_end: range.end
     };
-
-    customDateOptions.push(newOption);
-    selectedDates.add(newOption.option_id);
-    availabilityByOption.set(newOption.option_id, [createTimeRange()]);
-    expandedDate = newOption.option_id;
-
-    renderDateOptions();
   });
 
-  dateInput.click();
-}
+  // Group ranges by candidate date.
+  const grouped = {};
 
-function createInlineAvailabilityPanel(option) {
-  const date = formatEventDate(option.event_date);
-  const ranges = availabilityByOption.get(option.option_id) || [];
-
-  const panel = document.createElement('div');
-  panel.className = 'inline-availability-panel';
-
-  const header = document.createElement('div');
-  header.className = 'inline-panel-header';
-
-  const title = document.createElement('div');
-  title.innerHTML = `
-    <strong>When are you free?</strong>
-    <span>${date.weekday}, ${date.month} ${date.day}</span>
-  `;
-
-  const closeButton = document.createElement('button');
-  closeButton.type = 'button';
-  closeButton.className = 'inline-panel-close';
-  closeButton.textContent = '×';
-  closeButton.setAttribute('aria-label', 'Close time selection');
-
-  closeButton.addEventListener('click', () => {
-    expandedDate = null;
-    renderDateOptions();
-  });
-
-  header.append(title, closeButton);
-
-  const rangeList = document.createElement('div');
-  rangeList.className = 'time-range-list';
-
-  ranges.forEach((range, index) => {
-    rangeList.appendChild(
-      createTimeRangeRow(option.option_id, range, index)
-    );
-  });
-
-  const addButton = document.createElement('button');
-  addButton.type = 'button';
-  addButton.className = 'add-time-button';
-  addButton.textContent = '+ Add another time window';
-  addButton.disabled = ranges.length >= MAX_RANGES_PER_DATE;
-
-  addButton.addEventListener('click', () => {
-    addTimeRange(option.option_id);
-    renderDateOptions();
-  });
-
-  const removeDate = document.createElement('button');
-  removeDate.type = 'button';
-  removeDate.className = 'remove-date-button';
-  removeDate.textContent = 'Remove this date';
-
-  removeDate.addEventListener('click', () => {
-    selectedDates.delete(option.option_id);
-    availabilityByOption.delete(option.option_id);
-    expandedDate = null;
-    renderDateOptions();
-  });
-
-  panel.append(header, rangeList, addButton, removeDate);
-
-  return panel;
-}
-
-
-// =========================================
-// Select or deselect a date
-// =========================================
-
-
-function toggleDate(optionId) {
-  if (selectedDates.has(optionId)) {
-    // Already selected: collapse or remove it.
-    if (expandedDate === optionId) {
-      expandedDate = null;
-    } else {
-      // Selecting the checkmark on a collapsed date removes it.
-      selectedDates.delete(optionId);
-      availabilityByOption.delete(optionId);
-    }
-  } else {
-    // Select the date and create its first empty time window.
-    selectedDates.add(optionId);
-
-    availabilityByOption.set(optionId, [
-      createTimeRange()
-    ]);
-
-    expandedDate = optionId;
-  }
-
-  renderDateOptions();
-}
-
-
-function createTimeRange() {
-  return {
-    id: nextRangeId++,
-    start: '',
-    end: ''
-  };
-}
-
-function createAvailabilityCard(option) {
-  const date = formatEventDate(option.event_date);
-  const ranges = availabilityByOption.get(option.option_id) || [];
-
-  const card = document.createElement('section');
-  card.className = 'availability-date-card';
-
-  const header = document.createElement('div');
-  header.className = 'availability-date-header';
-
-  const headingGroup = document.createElement('div');
-
-  const heading = document.createElement('h3');
-  heading.textContent = `${date.weekday}, ${date.month} ${date.day}`;
-
-  const subtitle = document.createElement('p');
-  subtitle.textContent = 'When are you available?';
-
-  headingGroup.append(heading, subtitle);
-
-  const count = document.createElement('span');
-  count.className = 'range-count';
-  count.textContent = `${ranges.length} ${ranges.length === 1 ? 'window' : 'windows'}`;
-
-  header.append(headingGroup, count);
-
-  const rangeList = document.createElement('div');
-  rangeList.className = 'time-range-list';
-
-  ranges.forEach((range, index) => {
-    rangeList.appendChild(
-      createTimeRangeRow(option.option_id, range, index)
-    );
-  });
-
-  const addButton = document.createElement('button');
-  addButton.type = 'button';
-  addButton.className = 'add-time-button';
-
-  const addIcon = document.createElement('span');
-  addIcon.textContent = '+';
-
-  const addText = document.createElement('span');
-  addText.textContent = 'Add another time window';
-
-  addButton.append(addIcon, addText);
-
-  addButton.disabled = ranges.length >= MAX_RANGES_PER_DATE;
-
-  addButton.addEventListener('click', () => {
-    addTimeRange(option.option_id);
-  });
-
-  const footer = document.createElement('p');
-  footer.className = 'availability-card-hint';
-  footer.textContent = 'You can add up to 10 time windows for this date.';
-
-  card.append(header, rangeList, addButton, footer);
-
-  return card;
-}
-
-
-// =========================================
-// Individual time range controls
-// =========================================
-
-
-function createTimeRangeRow(optionId, range, index) {
-  const row = document.createElement('div');
-  row.className = 'time-range-row';
-  row.dataset.rangeId = range.id;
-
-  const number = document.createElement('span');
-  number.className = 'time-range-number';
-  number.textContent = String(index + 1);
-
-  const startGroup = createTimeInput('From', range.start, 'start');
-
-  const separator = document.createElement('span');
-  separator.className = 'time-range-separator';
-  separator.textContent = 'to';
-
-  const endGroup = createTimeInput('Until', range.end, 'end');
-
-  const removeButton = document.createElement('button');
-  removeButton.type = 'button';
-  removeButton.className = 'remove-time-button';
-  removeButton.textContent = '×';
-  removeButton.setAttribute(
-    'aria-label',
-    `Remove time window ${index + 1}`
-  );
-
-  removeButton.addEventListener('click', () => {
-    removeTimeRange(optionId, range.id);
-    renderDateOptions();
-  });
-
-  row.append(
-    number,
-    startGroup,
-    separator,
-    endGroup,
-    removeButton
-  );
-
-  return row;
-
-
-  function createTimeInput(labelText, value, field) {
-    const group = document.createElement('div');
-    group.className = 'time-input-group';
-
-    const label = document.createElement('span');
-    label.textContent = labelText;
-
-    const controls = document.createElement('div');
-    controls.className = 'time-input-controls';
-
-    const hourSelect = document.createElement('select');
-    hourSelect.setAttribute('aria-label', `${labelText} hour`);
-    hourSelect.required = true;
-
-    const hourPlaceholder = document.createElement('option');
-    hourPlaceholder.value = '';
-    hourPlaceholder.textContent = 'Hour';
-    hourSelect.appendChild(hourPlaceholder);
-
-    for (let hour = 1; hour <= 12; hour++) {
-      const option = document.createElement('option');
-      option.value = String(hour);
-      option.textContent = String(hour);
-      hourSelect.appendChild(option);
+  normalized.forEach(item => {
+    if (!grouped[item.option_id]) {
+      grouped[item.option_id] = [];
     }
 
-    const periodSelect = document.createElement('select');
-    periodSelect.setAttribute('aria-label', `${labelText} AM or PM`);
-    periodSelect.required = true;
+    grouped[item.option_id].push(item);
+  });
 
-    const periodPlaceholder = document.createElement('option');
-    periodPlaceholder.value = '';
-    periodPlaceholder.textContent = 'AM/PM';
-    periodSelect.appendChild(periodPlaceholder);
+  Object.keys(grouped).forEach(optionId => {
+    const ranges = grouped[optionId];
 
-    ['AM', 'PM'].forEach(period => {
-      const option = document.createElement('option');
-      option.value = period;
-      option.textContent = period;
-      periodSelect.appendChild(option);
-    });
+    if (ranges.length > APP_CONFIG.LIMITS.MAX_TIME_RANGES_PER_DATE) {
+      throw new Error(
+        'Too many time ranges selected for one date.'
+      );
+    }
 
-    // Restore existing values if this row is re-rendered.
-    if (value) {
-      const [hours] = value.split(':');
-      const hour24 = Number(hours);
+    ranges.sort((a, b) =>
+      timeToMinutes_(a.available_start) -
+      timeToMinutes_(b.available_start)
+    );
 
-      hourSelect.value = String(
-        hour24 % 12 || 12
+    // Reject overlapping ranges for the same date.
+    for (let i = 1; i < ranges.length; i++) {
+      const previous = ranges[i - 1];
+      const current = ranges[i];
+
+      const previousEnd = effectiveEndMinutes_(
+        previous.available_start,
+        previous.available_end
       );
 
-      periodSelect.value = hour24 >= 12 ? 'PM' : 'AM';
-    }
+      const currentStart = timeToMinutes_(
+        current.available_start
+      );
 
-    function updateSelectedTime() {
-      if (!hourSelect.value || !periodSelect.value) {
-        updateTimeRange(optionId, range.id, field, '');
-        return;
+      if (currentStart < previousEnd) {
+        throw new Error(
+          'Your availability periods cannot overlap.'
+        );
       }
-
-      let hour = Number(hourSelect.value);
-
-      if (periodSelect.value === 'AM' && hour === 12) {
-        hour = 0;
-      } else if (periodSelect.value === 'PM' && hour !== 12) {
-        hour += 12;
-      }
-
-      const time = `${String(hour).padStart(2, '0')}:00`;
-
-      updateTimeRange(optionId, range.id, field, time);
     }
+  });
 
-    hourSelect.addEventListener('change', updateSelectedTime);
-    periodSelect.addEventListener('change', updateSelectedTime);
-
-    controls.append(hourSelect, periodSelect);
-    group.append(label, controls);
-
-    return group;
-  }
+  return normalized;
 }
 
+/**
+ * Check that an event exists and accepts responses.
+ */
+function requireOpenEvent_(eventId) {
+  const events = getSheetRecords_('EVENTS');
 
-// =========================================
-// Add, remove and update time ranges
-// =========================================
-
-function addTimeRange(optionId) {
-  const ranges = availabilityByOption.get(optionId);
-
-  if (!ranges || ranges.length >= MAX_RANGES_PER_DATE) {
-    return;
-  }
-
-  ranges.push(createTimeRange());
-
-}
-
-
-function removeTimeRange(optionId, rangeId) {
-  const ranges = availabilityByOption.get(optionId);
-
-  if (!ranges) return;
-
-  const updatedRanges = ranges.filter(range => range.id !== rangeId);
-
-  availabilityByOption.set(optionId, updatedRanges);
-
-}
-
-
-function updateTimeRange(optionId, rangeId, field, value) {
-  const ranges = availabilityByOption.get(optionId);
-
-  if (!ranges) return;
-
-  const range = ranges.find(item => item.id === rangeId);
-
-  if (!range) return;
-
-  range[field] = value;
-
-  validateDateRanges(optionId);
-}
-
-
-// =========================================
-// Validate time windows
-// =========================================
-
-function validateDateRanges(optionId) {
-  const ranges = availabilityByOption.get(optionId) || [];
-
-  const completeRanges = ranges.filter(range =>
-    range.start && range.end
+  const event = events.find(
+    item => item.event_id === eventId
   );
 
-  const invalidRanges = new Set();
-
-  completeRanges.forEach(range => {
-    if (range.start >= range.end) {
-      invalidRanges.add(range.id);
-    }
-  });
-
-  const sortedRanges = [...completeRanges]
-    .sort((a, b) => a.start.localeCompare(b.start));
-
-  for (let i = 0; i < sortedRanges.length - 1; i++) {
-    const current = sortedRanges[i];
-    const next = sortedRanges[i + 1];
-
-    if (current.end > next.start) {
-      invalidRanges.add(current.id);
-      invalidRanges.add(next.id);
-    }
+  if (!event) {
+    throw new Error('Event not found.');
   }
 
-  return {
-    valid: invalidRanges.size === 0,
-    invalidRangeIds: invalidRanges
-  };
+  if (event.status !== 'open') {
+    throw new Error('This event is not accepting responses.');
+  }
+
+  return event;
 }
 
 
-function setSubmissionStatus(message, type = '') {
-  const status = document.getElementById('submission-status');
+/**
+ * Append multiple rows to a sheet.
+ */
+function appendRows_(sheetKey, rows) {
+  if (!rows.length) return;
 
-  status.textContent = message;
-  status.className = `submission-status ${type}`;
+  const sheet = getSheet_(sheetKey);
+  const startRow = sheet.getLastRow() + 1;
+
+  sheet.getRange(
+    startRow,
+    1,
+    rows.length,
+    rows[0].length
+  ).setValues(rows);
 }
 
 
-function clearValidationErrors() {
-  document.querySelectorAll('.has-error').forEach(element => {
-    element.classList.remove('has-error');
-  });
-
-  document.querySelectorAll('[aria-invalid="true"]').forEach(element => {
-    element.removeAttribute('aria-invalid');
-  });
-}
-
-
-function highlightValidationErrors(
-  nameMissing,
-  dateIssues,
-  dateChoiceMissing
-) {
-  const nameInput = document.getElementById('guest-name');
-  const datesCard = document.querySelector('.dates-card');
-
-  if (nameMissing) {
-    nameInput.closest('.field-group').classList.add('has-error');
-    nameInput.setAttribute('aria-invalid', 'true');
+/**
+ * Submit a new participant response.
+ *
+ * Expected:
+ * {
+ *   event_id: "birthday-2026",
+ *   name: "Alex",
+ *   comments: "Excited to celebrate!",
+ *   availability: [...]
+ * }
+ */
+function submitResponse_(data) {
+  if (!data || typeof data !== 'object') {
+    throw new Error('Response data is required.');
   }
 
-  if (dateChoiceMissing || dateIssues.size > 0) {
-    datesCard.classList.add('has-error');
-  }
+  const eventId = requireString_(
+    data.event_id,
+    'Event ID',
+    100
+  );
 
-  dateIssues.forEach((invalidRangeIds, optionId) => {
-    const wrapper = [...document.querySelectorAll('.date-option-wrapper')]
-      .find(element => element.dataset.optionId === optionId);
+  const name = requireString_(
+    data.name,
+    'Name',
+    APP_CONFIG.LIMITS.MAX_NAME_LENGTH
+  );
 
-    if (!wrapper) return;
+  const comments = optionalString_(
+    data.comments,
+    'Comments',
+    APP_CONFIG.LIMITS.MAX_COMMENT_LENGTH
+  );
 
-    wrapper.classList.add('has-error');
+  const availability = validateAvailability_(
+    eventId,
+    data.availability,
+    data.not_available === true
+  );
 
-    wrapper.querySelectorAll('.time-range-row').forEach(row => {
-      if (
-        invalidRangeIds.size === 0 ||
-        invalidRangeIds.has(Number(row.dataset.rangeId))
-      ) {
-        row.classList.add('has-error');
-
-        row.querySelectorAll('select').forEach(select => {
-          select.setAttribute('aria-invalid', 'true');
-        });
-      }
-    });
-  });
-
-  const firstProblem = nameMissing ? nameInput : datesCard;
-
-  firstProblem.scrollIntoView({
-    behavior: 'smooth',
-    block: 'center'
-  });
-
-  if (nameMissing) {
-    nameInput.focus({ preventScroll: true });
-  }
-}
-
-
-async function handleAvailabilitySubmit(event) {
-  event.preventDefault();
-
-  const form = document.getElementById('availability-form');
-  const submitButton = document.getElementById('submit-button');
-  const successMessage = document.getElementById('success-message');
-  const successDescription = document.getElementById('success-description');
-  const editLinkContainer = document.getElementById('edit-link-container');
-  const editLink = document.getElementById('edit-response-link');
-
-  const originalButtonText = submitButton.innerHTML;
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
 
   try {
-    clearValidationErrors();
-    setSubmissionStatus('');
+    requireOpenEvent_(eventId);
 
-    if (!eventData) {
-      throw new Error('The event has not finished loading. Please try again.');
-    }
+    const responseId = generateId_('resp');
+    const editToken = generateEditToken_();
+    const tokenHash = hashToken_(editToken);
+    const now = new Date();
 
-    const name = document.getElementById('guest-name').value.trim();
-    const comments = document.getElementById('guest-comments').value.trim();
-    const notAvailable =
-      document.getElementById('not-available').checked;
-
-    const nameMissing = !name;
-    const dateChoiceMissing =
-      !notAvailable && selectedDates.size === 0;
-
-    const dateIssues = new Map();
-    const errors = [];
-
-    if (nameMissing) {
-      errors.push('Please enter your name.');
-    }
-
-    if (dateChoiceMissing) {
-      errors.push(
-        'Please select at least one date or check the not available option.'
-      );
-    }
-
-    if (notAvailable && selectedDates.size > 0) {
-      errors.push(
-        'Please clear your date selections or uncheck the not available option.'
-      );
-    }
-
-    const allDateOptions = [
-      ...eventDateOptions,
-      ...customDateOptions
-    ];
-
-    const availability = [];
-
-    if (!notAvailable) {
-      for (const optionId of selectedDates) {
-        const option = allDateOptions.find(
-          item => item.option_id === optionId
-        );
-
-        if (!option) {
-          errors.push('One of your selected dates could not be found.');
-          continue;
-        }
-
-        if (option.is_custom) {
-          errors.push(
-            'Custom dates are not available for submission yet. ' +
-            'Please choose one of the listed event dates.'
-          );
-
-          dateIssues.set(optionId, new Set());
-          continue;
-        }
-
-        const ranges = availabilityByOption.get(optionId) || [];
-        const invalidRangeIds = new Set();
-
-        if (ranges.length === 0) {
-          errors.push(
-            'Please add at least one time window for each selected date.'
-          );
-
-          dateIssues.set(optionId, invalidRangeIds);
-          continue;
-        }
-
-        const validation = validateDateRanges(optionId);
-
-        validation.invalidRangeIds.forEach(id => {
-          invalidRangeIds.add(id);
-        });
-
-        ranges.forEach(range => {
-          if (!range.start || !range.end) {
-            invalidRangeIds.add(range.id);
-          }
-        });
-
-        if (invalidRangeIds.size > 0) {
-          errors.push(
-            'Please complete or correct the highlighted time windows.'
-          );
-
-          dateIssues.set(optionId, invalidRangeIds);
-          continue;
-        }
-
-        for (const range of ranges) {
-          availability.push({
-            option_id: optionId,
-            available_start: range.start,
-            available_end: range.end
-          });
-        }
-      }
-    }
-
-    if (errors.length > 0) {
-      if (dateIssues.size > 0) {
-        expandedDate = dateIssues.keys().next().value;
-        renderDateOptions();
-      }
-
-      if (nameMissing || dateChoiceMissing || dateIssues.size > 0) {
-        highlightValidationErrors(nameMissing, dateIssues);
-      }
-
-      setSubmissionStatus([...new Set(errors)].join(' '), 'error');
-      return;
-    }
-
-    const payload = {
-      event_id: EVENT_ID,
+    appendRows_('RESPONSES', [[
+      responseId,
+      eventId,
       name,
       comments,
-      not_available: notAvailable,
-      availability
+      tokenHash,
+      now,
+      now
+    ]]);
+
+    const availabilityRows = availability.map(item => [
+      generateId_('av'),
+      responseId,
+      item.option_id,
+      item.available_start,
+      item.available_end
+    ]);
+
+    appendRows_('AVAILABILITY', availabilityRows);
+
+    return {
+      success: true,
+      data: {
+        response_id: responseId,
+        edit_token: editToken,
+        message: 'Your availability was submitted successfully.'
+      }
     };
 
-    submitButton.disabled = true;
-    submitButton.textContent = 'Sending your availability...';
-
-    let result;
-
-    if (isEditMode) {
-      result = await apiPost('response.update', {
-        ...payload,
-        response_id: RESPONSE_ID,
-        edit_token: EDIT_TOKEN
-      });
-    } else {
-      result = await apiPost('response.submit', payload);
-    }
-
-    const privateEditUrl = new URL(window.location.href);
-
-    if (!isEditMode) {
-      privateEditUrl.searchParams.set('event_id', EVENT_ID);
-      privateEditUrl.searchParams.set('response_id', result.response_id);
-      privateEditUrl.searchParams.set('edit_token', result.edit_token);
-    }
-
-    successDescription.textContent =
-      result.message ||
-      (isEditMode
-        ? 'Your availability was updated successfully!'
-        : 'Your availability was submitted successfully!');
-
-    editLink.href = privateEditUrl.toString();
-    editLinkContainer.hidden = false;
-
-    form.closest('.form-section').hidden = true;
-    successMessage.hidden = false;
-
-    successMessage.scrollIntoView({
-      behavior: 'smooth',
-      block: 'center'
-    });
-
-  } catch (error) {
-    console.error('Submission failed:', error);
-    setSubmissionStatus(error.message, 'error');
-
   } finally {
-    submitButton.disabled = false;
-    submitButton.innerHTML = originalButtonText;
+    lock.releaseLock();
   }
 }
 
+/**
+ * Authenticate a participant's private edit token.
+ */
+function authenticateResponse_(responseId, editToken) {
+  const id = requireString_(
+    responseId,
+    'Response ID',
+    100
+  );
+
+  const token = requireString_(
+    editToken,
+    'Edit token',
+    256
+  );
+
+  const responses = getSheetRecords_('RESPONSES');
+
+  const response = responses.find(
+    item => item.response_id === id
+  );
+
+  if (!response || hashToken_(token) !== response.edit_token_hash) {
+    throw new Error('Invalid response or edit link.');
+  }
+
+  return response;
+}
+
+
+/**
+ * Retrieve a response for editing.
+ *
+ * The raw edit token is never returned.
+ */
+function getResponseForEditing_(data) {
+  const response = authenticateResponse_(
+    data.response_id,
+    data.edit_token
+  );
+
+  const availability = getSheetRecords_('AVAILABILITY')
+    .filter(item => item.response_id === response.response_id)
+    .map(item => ({
+      option_id: item.option_id,
+      available_start: item.available_start,
+      available_end: item.available_end
+    }));
+
+  return {
+    success: true,
+    data: {
+      response_id: response.response_id,
+      event_id: response.event_id,
+      name: response.name,
+      comments: response.comments,
+      availability: availability
+    }
+  };
+}
+
+
+/**
+ * Replace all availability records for one response.
+ */
+function replaceResponseAvailability_(responseId, availability) {
+  const sheet = getSheet_('AVAILABILITY');
+  const values = sheet.getDataRange().getValues();
+
+  const headers = values[0];
+
+  const remainingRows = values.slice(1).filter(
+    row => row[1] !== responseId && row.some(value => value !== '')
+  );
+
+  const newRows = availability.map(item => [
+    generateId_('av'),
+    responseId,
+    item.option_id,
+    item.available_start,
+    item.available_end
+  ]);
+
+  const allRows = [headers, ...remainingRows, ...newRows];
+
+  sheet.clearContents();
+
+  sheet.getRange(
+    1,
+    1,
+    allRows.length,
+    headers.length
+  ).setValues(allRows);
+}
+
+
+/**
+ * Update an existing participant response.
+ *
+ * The response ID and edit token must match.
+ */
+function updateResponse_(data) {
+  if (!data || typeof data !== 'object') {
+    throw new Error('Response data is required.');
+  }
+
+  const comments = optionalString_(
+    data.comments,
+    'Comments',
+    APP_CONFIG.LIMITS.MAX_COMMENT_LENGTH
+  );
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+
+  try {
+    const response = authenticateResponse_(
+      data.response_id,
+      data.edit_token
+    );
+
+    const event = requireOpenEvent_(response.event_id);
+
+    const availability = validateAvailability_(
+      event.event_id,
+      data.availability,
+      data.not_available === true
+    );
+
+    const sheet = getSheet_('RESPONSES');
+    const values = sheet.getDataRange().getValues();
+
+    const responseIndex = values.findIndex(
+      (row, index) =>
+        index > 0 && row[0] === response.response_id
+    );
+
+    if (responseIndex === -1) {
+      throw new Error('Response not found.');
+    }
+
+    const now = new Date();
+
+    // Preserve the original name; update comments only.
+    sheet.getRange(responseIndex + 1, 4)
+      .setValue(comments);
+
+    sheet.getRange(responseIndex + 1, 7)
+      .setValue(now);
+
+    replaceResponseAvailability_(
+      response.response_id,
+      availability
+    );
+
+    return {
+      success: true,
+      data: {
+        response_id: response.response_id,
+        message: 'Your availability was updated successfully.'
+      }
+    };
+
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+
+/**
+ * Verify the organizer's secret.
+ *
+ * ADMIN_TOKEN must be configured in Script Properties.
+ */
+function authenticateAdmin_(token) {
+  const suppliedToken = requireString_(
+    token,
+    'Admin token',
+    256
+  );
+
+  const configuredToken = getProperty_('ADMIN_TOKEN');
+
+  if (
+    hashToken_(suppliedToken) !== hashToken_(configuredToken)
+  ) {
+    throw new Error('Organizer authentication failed.');
+  }
+
+  return true;
+}
+
+
+function calculateOverlapSegments_(participants, totalResponseCount) {
+  const boundaries = new Set();
+
+  participants.forEach(person => {
+    person.ranges.forEach(range => {
+      boundaries.add(range.start);
+      boundaries.add(range.end);
+    });
+  });
+
+  const sortedTimes = [...boundaries].sort();
+
+  const segments = [];
+
+  for (let i = 0; i < sortedTimes.length - 1; i++) {
+    const start = sortedTimes[i];
+    const end = sortedTimes[i + 1];
+
+    const availablePeople = participants.filter(person =>
+      person.ranges.some(range =>
+        range.start <= start && range.end >= end
+      )
+    );
+
+    if (!availablePeople.length) continue;
+
+    const participantIds = availablePeople
+      .map(person => person.response_id)
+      .sort();
+
+    const previous = segments[segments.length - 1];
+
+    // Merge adjacent intervals when the same people are available.
+    if (
+      previous &&
+      previous.end === start &&
+      JSON.stringify(previous.participant_ids) ===
+        JSON.stringify(participantIds)
+    ) {
+      previous.end = end;
+      continue;
+    }
+
+    segments.push({
+      start,
+      end,
+      available_count: availablePeople.length,
+      participant_ids: participantIds,
+      participants: availablePeople.map(person => ({
+        response_id: person.response_id,
+        name: person.name
+      })),
+      everyone_available:
+        totalResponseCount > 0 &&
+        availablePeople.length === totalResponseCount
+    });
+  }
+
+  return segments;
+}
+
+/**
+ * Build the organizer availability summary.
+ */
+
+function getAdminSummary_(data) {
+  if (!data || typeof data !== 'object') {
+    throw new Error('Organizer request data is required.');
+  }
+
+  authenticateAdmin_(data.admin_token);
+
+  const eventId = requireString_(
+    data.event_id,
+    'Event ID',
+    100
+  );
+
+  const events = getSheetRecords_('EVENTS');
+
+  const event = events.find(
+    item => item.event_id === eventId
+  );
+
+  if (!event) {
+    throw new Error('Event not found.');
+  }
+
+  const options = getSheetRecords_('TIME_OPTIONS')
+    .filter(option => option.event_id === eventId);
+
+  const responses = getSheetRecords_('RESPONSES')
+    .filter(response => response.event_id === eventId);
+
+  const responseMap = {};
+
+  responses.forEach(response => {
+    responseMap[response.response_id] = response;
+  });
+
+  const availability = getSheetRecords_('AVAILABILITY');
+
+  const summary = options.map(option => {
+    const participants = {};
+
+    availability
+      .filter(item => item.option_id === option.option_id)
+      .forEach(item => {
+        const response = responseMap[item.response_id];
+
+        if (!response) return;
+
+        if (!participants[response.response_id]) {
+          participants[response.response_id] = {
+            response_id: response.response_id,
+            name: response.name,
+            ranges: []
+          };
+        }
+
+        participants[response.response_id].ranges.push({
+          start: item.available_start,
+          end: item.available_end
+        });
+      });
+
+    const participantList = Object.values(participants);
+
+    const overlapSegments = calculateOverlapSegments_(
+      participantList,
+      responses.length
+    );
+
+    const maxAvailableCount = overlapSegments.length
+      ? Math.max(
+          ...overlapSegments.map(segment => segment.available_count)
+        )
+      : 0;
+
+    const bestWindows = overlapSegments.filter(
+      segment => segment.available_count === maxAvailableCount
+    );
+
+    return {
+      option_id: option.option_id,
+      event_date: formatEventDate_(option.event_date),
+      label: option.label || '',
+
+      available_count: participantList.length,
+      response_count: responses.length,
+
+      max_available_count: maxAvailableCount,
+
+      everyone_available:
+        responses.length > 0 &&
+        maxAvailableCount === responses.length,
+
+      best_windows: bestWindows,
+      overlap_segments: overlapSegments,
+
+      participants: participantList
+    };
+  });
+
+  summary.sort((a, b) => {
+    const dateComparison = a.event_date.localeCompare(b.event_date);
+
+    if (dateComparison !== 0) return dateComparison;
+
+    return b.max_available_count - a.max_available_count;
+  });
+
+  return {
+    success: true,
+    data: {
+      event: {
+        event_id: event.event_id,
+        title: event.title,
+        status: event.status,
+        timezone: event.timezone
+      },
+
+      response_count: responses.length,
+
+      options: summary
+    }
+  };
+}
+
+
+function testAvailabilityValidation() {
+  const options = getSheetRecords_('TIME_OPTIONS');
+
+  if (options.length === 0) {
+    throw new Error('Add a candidate date before testing.');
+  }
+
+  const result = validateAvailability_(
+    'birthday-2026',
+    [
+      {
+        option_id: options[0].option_id,
+        available_start: '13:00',
+        available_end: '17:00'
+      },
+      {
+        option_id: options[0].option_id,
+        available_start: '18:00',
+        available_end: '21:00'
+      }
+    ]
+  );
+
+  Logger.log(JSON.stringify(result));
+
+  return result;
+}
+
+function testSubmitResponse() {
+  const options = getSheetRecords_('TIME_OPTIONS');
+  if (!options.length) {
+    throw new Error('Add a candidate date before testing.');
+  }
+
+  const optionId = options[0].option_id;
+
+  const result = submitResponse_({
+    event_id: 'birthday-2026',
+    name: 'Test Participant',
+    comments: 'Testing the submission flow!',
+    availability: [
+      {
+        option_id: optionId,
+        available_start: '13:00',
+        available_end: '17:00'
+      },
+      {
+        option_id: optionId,
+        available_start: '18:00',
+        available_end: '21:00'
+      }
+    ]
+  });
+
+  Logger.log(JSON.stringify(result));
+}
+
+function testGetResponseForEditing() {
+  const result = getResponseForEditing_({
+    response_id: 'resp_052eb9c2691c47688ddd6bec34aa023c',
+    edit_token: '555fa947c2cf4f38a45c9939c8a8be8368fad1cbb498489f8d5e4ce1d7c239d8'
+  });
+
+  Logger.log(JSON.stringify(result));
+}
+
+function testUpdateResponse() {
+  const result = updateResponse_({
+    response_id: 'resp_052eb9c2691c47688ddd6bec34aa023c',
+    edit_token: '555fa947c2cf4f38a45c9939c8a8be8368fad1cbb498489f8d5e4ce1d7c239d8',
+    name: 'Test Participant Updated',
+    comments: 'Updated my availability!',
+    availability: [
+      {
+        option_id: 'opt_efadb6639c6c43868554f715b3ddb9d8',
+        available_start: '14:00',
+        available_end: '18:00'
+      }
+    ]
+  });
+
+  Logger.log(JSON.stringify(result));
+}
+
+function testAdminSummary() {
+  const result = getAdminSummary_({
+    event_id: 'birthday-2026',
+    admin_token: getProperty_('ADMIN_TOKEN')
+  });
+
+  Logger.log(JSON.stringify(result));
+}
+
+function clearBirthdayTestData() {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+
+  try {
+    const responseSheet = getSheet_('RESPONSES');
+    const availabilitySheet = getSheet_('AVAILABILITY');
+    const optionsSheet = getSheet_('TIME_OPTIONS');
+
+    // Clear test availability.
+    if (availabilitySheet.getLastRow() > 1) {
+      availabilitySheet
+        .getRange(2, 1, availabilitySheet.getLastRow() - 1,
+          availabilitySheet.getLastColumn())
+        .clearContent();
+    }
+
+    // Clear test responses.
+    if (responseSheet.getLastRow() > 1) {
+      responseSheet
+        .getRange(2, 1, responseSheet.getLastRow() - 1,
+          responseSheet.getLastColumn())
+        .clearContent();
+    }
+
+    // Clear the temporary candidate date.
+    if (optionsSheet.getLastRow() > 1) {
+      optionsSheet
+        .getRange(2, 1, optionsSheet.getLastRow() - 1,
+          optionsSheet.getLastColumn())
+        .clearContent();
+    }
+
+    Logger.log('Test responses, availability, and dates cleared.');
+  } finally {
+    lock.releaseLock();
+  }
+}
