@@ -40,6 +40,14 @@ let nextRangeId = 1;
 document.addEventListener('DOMContentLoaded', () => {
   loadEvent();
 
+  const notAvailableCheckbox =
+    document.getElementById('not-available');
+
+  notAvailableCheckbox.addEventListener(
+    'change',
+    handleNotAvailableChange
+  );
+
   const form = document.getElementById('availability-form');
 
   form.addEventListener('submit', handleAvailabilitySubmit);
@@ -88,6 +96,7 @@ async function loadEvent() {
   }
 }
 
+
 async function loadExistingResponse() {
   try {
     setSubmissionStatus('Loading your saved response...');
@@ -105,6 +114,13 @@ async function loadExistingResponse() {
     // Restore comments.
     document.getElementById('guest-comments').value =
       response.comments || '';
+
+    // Restore the unavailable checkbox.
+    const notAvailableCheckbox =
+      document.getElementById('not-available');
+
+    notAvailableCheckbox.checked =
+      response.availability.length === 0;
 
     // Restore all previously selected dates and time ranges.
     const groupedAvailability = new Map();
@@ -154,6 +170,19 @@ async function loadExistingResponse() {
   }
 }
 
+function handleNotAvailableChange() {
+  const checkbox = document.getElementById('not-available');
+
+  if (checkbox.checked) {
+    // Clear any previously selected dates and times.
+    selectedDates.clear();
+    availabilityByOption.clear();
+    expandedDate = null;
+  }
+
+  clearValidationErrors();
+  renderDateOptions();
+}
 
 // =========================================
 // Date formatting
@@ -198,16 +227,26 @@ function renderDateOptions() {
     return a.event_date.localeCompare(b.event_date);
   });
 
+  const isNotAvailable =
+    document.getElementById('not-available').checked;
+
+  container.classList.toggle(
+    'not-available-selected',
+    isNotAvailable
+  );
+
   allDateOptions.forEach(option => {
     const date = formatEventDate(option.event_date);
     const isSelected = selectedDates.has(option.option_id);
     const isExpanded = expandedDate === option.option_id;
 
     const wrapper = document.createElement('div');
+    wrapper.dataset.optionId = option.option_id;
     wrapper.className = `date-option-wrapper${isSelected ? ' selected' : ''}`;
 
     const button = document.createElement('button');
     button.type = 'button';
+    button.disabled = isNotAvailable;
     button.className = `date-option${isSelected ? ' selected' : ''}`;
     button.setAttribute('aria-pressed', String(isSelected));
     button.setAttribute('aria-expanded', String(isExpanded));
@@ -255,6 +294,7 @@ function renderDateOptions() {
 
   // Add this button once, below all date options.
   const addDateButton = document.createElement('button');
+  addDateButton.disabled = isNotAvailable;
   addDateButton.type = 'button';
   addDateButton.className = 'add-date-button';
   addDateButton.textContent = '＋ Add another date';
@@ -481,6 +521,7 @@ function createAvailabilityCard(option) {
 function createTimeRangeRow(optionId, range, index) {
   const row = document.createElement('div');
   row.className = 'time-range-row';
+  row.dataset.rangeId = range.id;
 
   const number = document.createElement('span');
   number.className = 'time-range-number';
@@ -693,6 +734,69 @@ function setSubmissionStatus(message, type = '') {
 }
 
 
+function clearValidationErrors() {
+  document.querySelectorAll('.has-error').forEach(element => {
+    element.classList.remove('has-error');
+  });
+
+  document.querySelectorAll('[aria-invalid="true"]').forEach(element => {
+    element.removeAttribute('aria-invalid');
+  });
+}
+
+
+function highlightValidationErrors(
+  nameMissing,
+  dateIssues,
+  dateChoiceMissing
+) {
+  const nameInput = document.getElementById('guest-name');
+  const datesCard = document.querySelector('.dates-card');
+
+  if (nameMissing) {
+    nameInput.closest('.field-group').classList.add('has-error');
+    nameInput.setAttribute('aria-invalid', 'true');
+  }
+
+  if (dateChoiceMissing || dateIssues.size > 0) {
+    datesCard.classList.add('has-error');
+  }
+
+  dateIssues.forEach((invalidRangeIds, optionId) => {
+    const wrapper = [...document.querySelectorAll('.date-option-wrapper')]
+      .find(element => element.dataset.optionId === optionId);
+
+    if (!wrapper) return;
+
+    wrapper.classList.add('has-error');
+
+    wrapper.querySelectorAll('.time-range-row').forEach(row => {
+      if (
+        invalidRangeIds.size === 0 ||
+        invalidRangeIds.has(Number(row.dataset.rangeId))
+      ) {
+        row.classList.add('has-error');
+
+        row.querySelectorAll('select').forEach(select => {
+          select.setAttribute('aria-invalid', 'true');
+        });
+      }
+    });
+  });
+
+  const firstProblem = nameMissing ? nameInput : datesCard;
+
+  firstProblem.scrollIntoView({
+    behavior: 'smooth',
+    block: 'center'
+  });
+
+  if (nameMissing) {
+    nameInput.focus({ preventScroll: true });
+  }
+}
+
+
 async function handleAvailabilitySubmit(event) {
   event.preventDefault();
 
@@ -706,14 +810,39 @@ async function handleAvailabilitySubmit(event) {
   const originalButtonText = submitButton.innerHTML;
 
   try {
+    clearValidationErrors();
     setSubmissionStatus('');
 
     if (!eventData) {
       throw new Error('The event has not finished loading. Please try again.');
     }
 
-    if (selectedDates.size === 0) {
-      throw new Error('Please select at least one date.');
+    const name = document.getElementById('guest-name').value.trim();
+    const comments = document.getElementById('guest-comments').value.trim();
+    const notAvailable =
+      document.getElementById('not-available').checked;
+
+    const nameMissing = !name;
+    const dateChoiceMissing =
+      !notAvailable && selectedDates.size === 0;
+
+    const dateIssues = new Map();
+    const errors = [];
+
+    if (nameMissing) {
+      errors.push('Please enter your name.');
+    }
+
+    if (dateChoiceMissing) {
+      errors.push(
+        'Please select at least one date or check the not available option.'
+      );
+    }
+
+    if (notAvailable && selectedDates.size > 0) {
+      errors.push(
+        'Please clear your date selections or uncheck the not available option.'
+      );
     }
 
     const allDateOptions = [
@@ -723,63 +852,89 @@ async function handleAvailabilitySubmit(event) {
 
     const availability = [];
 
-    for (const optionId of selectedDates) {
-      const option = allDateOptions.find(
-        item => item.option_id === optionId
-      );
-
-      if (!option) {
-        throw new Error('One of your selected dates could not be found.');
-      }
-
-      // Custom dates are not registered with Google Sheets yet.
-      if (option.is_custom) {
-        throw new Error(
-          'Custom dates are not available for submission yet. ' +
-          'Please choose one of the listed event dates.'
+    if (!notAvailable) {
+      for (const optionId of selectedDates) {
+        const option = allDateOptions.find(
+          item => item.option_id === optionId
         );
-      }
 
-      const ranges = availabilityByOption.get(optionId) || [];
-
-      if (ranges.length === 0) {
-        throw new Error('Please add an availability window for each date.');
-      }
-
-      const validation = validateDateRanges(optionId);
-
-      if (!validation.valid) {
-        throw new Error(
-          'Some of your time windows overlap or have an invalid end time.'
-        );
-      }
-
-      for (const range of ranges) {
-        if (!range.start || !range.end) {
-          throw new Error(
-            'Please complete both times for every availability window.'
-          );
+        if (!option) {
+          errors.push('One of your selected dates could not be found.');
+          continue;
         }
 
-        availability.push({
-          option_id: optionId,
-          available_start: range.start,
-          available_end: range.end
+        if (option.is_custom) {
+          errors.push(
+            'Custom dates are not available for submission yet. ' +
+            'Please choose one of the listed event dates.'
+          );
+
+          dateIssues.set(optionId, new Set());
+          continue;
+        }
+
+        const ranges = availabilityByOption.get(optionId) || [];
+        const invalidRangeIds = new Set();
+
+        if (ranges.length === 0) {
+          errors.push(
+            'Please add at least one time window for each selected date.'
+          );
+
+          dateIssues.set(optionId, invalidRangeIds);
+          continue;
+        }
+
+        const validation = validateDateRanges(optionId);
+
+        validation.invalidRangeIds.forEach(id => {
+          invalidRangeIds.add(id);
         });
+
+        ranges.forEach(range => {
+          if (!range.start || !range.end) {
+            invalidRangeIds.add(range.id);
+          }
+        });
+
+        if (invalidRangeIds.size > 0) {
+          errors.push(
+            'Please complete or correct the highlighted time windows.'
+          );
+
+          dateIssues.set(optionId, invalidRangeIds);
+          continue;
+        }
+
+        for (const range of ranges) {
+          availability.push({
+            option_id: optionId,
+            available_start: range.start,
+            available_end: range.end
+          });
+        }
       }
     }
 
-    const name = document.getElementById('guest-name').value.trim();
-    const comments = document.getElementById('guest-comments').value.trim();
+    if (errors.length > 0) {
+      if (dateIssues.size > 0) {
+        expandedDate = dateIssues.keys().next().value;
+        renderDateOptions();
+      }
 
-    if (!name) {
-      throw new Error('Please enter your name.');
+      if (nameMissing || dateChoiceMissing || dateIssues.size > 0) {
+        highlightValidationErrors(nameMissing, dateIssues);
+      }
+
+      setSubmissionStatus([...new Set(errors)].join(' '), 'error');
+      return;
     }
 
     const payload = {
       event_id: EVENT_ID,
       name,
       comments,
+      not_available: notAvailable,
       availability
     };
 
@@ -789,20 +944,15 @@ async function handleAvailabilitySubmit(event) {
     let result;
 
     if (isEditMode) {
-      const updatePayload = {
+      result = await apiPost('response.update', {
         ...payload,
         response_id: RESPONSE_ID,
         edit_token: EDIT_TOKEN
-      };
-
-      result = await apiPost('response.update', updatePayload);
-
+      });
     } else {
       result = await apiPost('response.submit', payload);
     }
 
-    // Keep the original private edit link when updating.
-    // Generate a new one only for a first-time submission.
     const privateEditUrl = new URL(window.location.href);
 
     if (!isEditMode) {
@@ -837,3 +987,4 @@ async function handleAvailabilitySubmit(event) {
     submitButton.innerHTML = originalButtonText;
   }
 }
+

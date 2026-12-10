@@ -87,7 +87,7 @@
             </div>
         </div>
 
-        <form id="availability-form">
+        <form id="availability-form" novalidate>
 
             <!-- Guest information -->
             <div class="form-card guest-card">
@@ -134,6 +134,21 @@
                 <p class="card-description">
                     Tap a date to let us know you're available. You can choose more than one!
                 </p>
+
+
+                <div class="not-available-option">
+                    <label for="not-available">
+                        <input
+                                type="checkbox"
+                                id="not-available"
+                                name="not_available"
+                        >
+                        <span>
+                            <strong>I'm not available for any of these dates</strong>
+                            <small>None of the suggested dates work for me.</small>
+                        </span>
+                    </label>
+                </div>
 
                 <div id="date-options" class="date-options">
                     <div class="loading-placeholder">

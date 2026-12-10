@@ -1090,3 +1090,78 @@ button {
   color: #c03965;
   font-weight: 700;
 }
+
+
+/* Not available option */
+
+.not-available-option {
+  margin: 20px 0;
+  padding: 16px;
+  border: 2px solid #eadcf4;
+  border-radius: 16px;
+  background: #fdfaff;
+}
+
+.not-available-option label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+}
+
+.not-available-option input {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  accent-color: #a77bd0;
+}
+
+.not-available-option strong,
+.not-available-option small {
+  display: block;
+}
+
+.not-available-option strong {
+  font-size: 0.92rem;
+}
+
+.not-available-option small {
+  margin-top: 4px;
+  color: var(--text-light);
+  font-size: 0.8rem;
+}
+
+#date-options.not-available-selected {
+  opacity: 0.45;
+}
+
+#date-options.not-available-selected button {
+  cursor: not-allowed;
+}
+
+/* Validation highlighting */
+
+.field-group.has-error input {
+  border: 2px solid #d94f71;
+  box-shadow: 0 0 0 3px rgba(217, 79, 113, 0.12);
+}
+
+.dates-card.has-error {
+  border: 2px solid #d94f71;
+}
+
+.date-option-wrapper.has-error {
+  border: 2px solid #d94f71;
+  box-shadow: 0 0 0 3px rgba(217, 79, 113, 0.10);
+}
+
+.time-range-row.has-error {
+  padding: 8px;
+  border: 2px solid #d94f71;
+  border-radius: 12px;
+  background: #fff2f5;
+}
+
+.time-range-row.has-error select {
+  border: 2px solid #d94f71;
+}
