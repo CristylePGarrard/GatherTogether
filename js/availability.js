@@ -1104,9 +1104,9 @@ function renderDateComparison(options, responseCount) {
   });
 }
 
-
 /**
  * Render a 30-minute availability heatmap.
+ * Dates are columns; times are rows.
  */
 function renderAvailabilityHeatmap(options, responseCount) {
   const container = document.getElementById('availability-heatmap');
@@ -1117,95 +1117,85 @@ function renderAvailabilityHeatmap(options, responseCount) {
     return;
   }
 
-  const maxAvailability = Math.max(
-    1,
-    ...options.flatMap(option =>
-      (option.slots || []).map(slot =>
-        Number(slot.available_count) || 0
-      )
-    )
-  );
-
   const wrapper = document.createElement('div');
   wrapper.className = 'heatmap-scroll';
 
   const table = document.createElement('table');
   table.className = 'availability-heatmap-table';
 
+  // Header: dates across the top.
   const header = document.createElement('thead');
   const headerRow = document.createElement('tr');
 
-  const dateHeading = document.createElement('th');
-  dateHeading.textContent = 'Date';
-  headerRow.appendChild(dateHeading);
+  const timeHeading = document.createElement('th');
+  timeHeading.textContent = 'Time';
+  headerRow.appendChild(timeHeading);
 
-  for (let slot = 0; slot < 48; slot++) {
+  options.forEach(option => {
     const heading = document.createElement('th');
-
-    // Label every six hours to keep the header readable.
-    if (slot % 12 === 0) {
-      heading.textContent = formatPublicTime(
-        `${String(Math.floor(slot / 2)).padStart(2, '0')}:00`
-      );
-    }
-
+    heading.textContent = option.label || option.event_date;
     headerRow.appendChild(heading);
-  }
+  });
 
   header.appendChild(headerRow);
   table.appendChild(header);
 
+  // Body: one row for each 30-minute time slot.
   const body = document.createElement('tbody');
 
-  options.forEach(option => {
+  const colors = {
+    0: '#f1edf5',
+    1: '#fbcfe8',
+    2: '#f472b6',
+    3: '#c084fc',
+    4: '#7c3aed'
+  };
+
+  for (let slotIndex = 0; slotIndex < 48; slotIndex++) {
     const row = document.createElement('tr');
 
-    const dateCell = document.createElement('th');
-    dateCell.scope = 'row';
-    dateCell.textContent = option.label || option.event_date;
-    row.appendChild(dateCell);
+    const hour = Math.floor(slotIndex / 2);
+    const minute = slotIndex % 2 === 0 ? '00' : '30';
+    const time = `${String(hour).padStart(2, '0')}:${minute}`;
 
-    const slots = option.slots || [];
+    const timeCell = document.createElement('th');
+    timeCell.scope = 'row';
+    timeCell.textContent = formatPublicTime(time);
+    row.appendChild(timeCell);
 
-    for (let slotIndex = 0; slotIndex < 48; slotIndex++) {
-      const slot = slots[slotIndex];
-      const cell = document.createElement('td');
-
+    options.forEach(option => {
+      const slot = (option.slots || [])[slotIndex];
       const count = slot ? Number(slot.available_count) || 0 : 0;
-      const intensity = count === 0
-        ? 0
-        : Math.max(1, Math.ceil((count / maxAvailability) * 4));
 
-      cell.className = 'heatmap-cell';
-      cell.style.backgroundColor = [
-        '#f1edf5',
-        '#fbcfe8',
-        '#f472b6',
-        '#c084fc',
-        '#7c3aed'
-      ][intensity];
+      // Assign colors using actual participant counts.
+      let colorLevel = 0;
 
-      cell.textContent = count > 0 ? count : '';
-      cell.title = slot
-        ? `${formatPublicTime(slot.start)}–${formatPublicTime(slot.end)}: ${count} available`
-        : 'No availability data';
+      if (count === 1) colorLevel = 1;
+      else if (count === 2) colorLevel = 2;
+      else if (count <= 4 && count > 2) colorLevel = 3;
+      else if (count >= 5) colorLevel = 4;
+
+      const cell = document.createElement('td');
+      cell.className = `heatmap-cell heatmap-level-${colorLevel}`;
+      cell.style.backgroundColor = colors[colorLevel];
+
+      cell.title = `${option.label || option.event_date}, ${formatPublicTime(time)}: ${count} available`;
 
       cell.setAttribute(
         'aria-label',
-        `${dateCell.textContent}, slot ${slotIndex + 1}: ${count} available`
+        `${option.label || option.event_date}, ${formatPublicTime(time)}: ${count} available`
       );
 
       row.appendChild(cell);
-    }
+    });
 
     body.appendChild(row);
-  });
+  }
 
   table.appendChild(body);
   wrapper.appendChild(table);
   container.appendChild(wrapper);
 }
-
 
 /**
  * Render the strongest overlapping time windows.
