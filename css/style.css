@@ -1206,69 +1206,67 @@ button {
     white-space: nowrap;
 }
 
-
 /* ========================================
    PUBLIC RESULTS: AVAILABILITY HEATMAP
 ======================================== */
 
+/* Availability heatmap */
 .heatmap-scroll {
-    width: 100%;
-    overflow-x: auto;
-    padding-bottom: 12px;
+  width: 100%;
+  overflow-x: auto;
 }
 
 .availability-heatmap-table {
-    border-collapse: separate;
-    border-spacing: 2px;
-    min-width: 850px;
-    width: 100%;
-    table-layout: fixed;
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 3px;
+  table-layout: fixed;
 }
 
 .availability-heatmap-table th {
-    font-size: 0.7rem;
-    font-weight: 600;
-    color: #777184;
-    white-space: nowrap;
-    padding: 5px 2px;
+  font-size: 0.7rem;
+  padding: 4px 2px;
+  text-align: center;
+  white-space: nowrap;
 }
 
 .availability-heatmap-table th:first-child {
-    width: 100px;
-    text-align: left;
-    font-size: 0.85rem;
+  width: 76px;
+  text-align: left;
 }
 
 .availability-heatmap-table td.heatmap-cell {
-    height: 28px;
-    padding: 0;
-    border-radius: 4px;
-    background: #f1edf5;
-    min-width: 10px;
+  width: auto;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  padding: 0;
+  border-radius: 3px;
+  min-width: 0;
 }
 
-/* Availability intensity: 0 to 4 */
+/* Heatmap color levels */
+.heatmap-level-0 { background: #f1edf5; }
+.heatmap-level-1 { background: #fbcfe8; }
+.heatmap-level-2 { background: #f472b6; }
+.heatmap-level-3 { background: #d8b4fe; }
+.heatmap-level-4 { background: #a855f7; }
+.heatmap-level-5 { background: #6b21a8; }
 
-.availability-heatmap-table .heatmap-level-0 {
-    background: #f1edf5;
+
+@media (max-width: 600px) {
+  .availability-heatmap-table {
+    border-spacing: 2px;
+  }
+
+  .availability-heatmap-table th {
+    font-size: 0.6rem;
+    padding: 3px 1px;
+  }
+
+  .availability-heatmap-table th:first-child {
+    width: 58px;
+  }
 }
-
-.availability-heatmap-table .heatmap-level-1 {
-    background: #fbcfe8;
-}
-
-.availability-heatmap-table .heatmap-level-2 {
-    background: #f472b6;
-}
-
-.availability-heatmap-table .heatmap-level-3 {
-    background: #c084fc;
-}
-
-.availability-heatmap-table .heatmap-level-4 {
-    background: #7c3aed;
-}
-
 
 /* ========================================
    PUBLIC RESULTS: HEATMAP LEGEND

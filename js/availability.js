@@ -1117,6 +1117,15 @@ function renderAvailabilityHeatmap(options, responseCount) {
     return;
   }
 
+  const maxAvailability = Math.max(
+    1,
+    ...options.flatMap(option =>
+      (option.slots || []).map(slot =>
+        Number(slot.available_count) || 0
+      )
+    )
+  );
+
   const wrapper = document.createElement('div');
   wrapper.className = 'heatmap-scroll';
 
@@ -1147,8 +1156,9 @@ function renderAvailabilityHeatmap(options, responseCount) {
     0: '#f1edf5',
     1: '#fbcfe8',
     2: '#f472b6',
-    3: '#c084fc',
-    4: '#7c3aed'
+    3: '#d8b4fe',
+    4: '#a855f7',
+    5: '#6b21a8'
   };
 
   for (let slotIndex = 0; slotIndex < 48; slotIndex++) {
@@ -1170,10 +1180,16 @@ function renderAvailabilityHeatmap(options, responseCount) {
       // Assign colors using actual participant counts.
       let colorLevel = 0;
 
-      if (count === 1) colorLevel = 1;
-      else if (count === 2) colorLevel = 2;
-      else if (count <= 4 && count > 2) colorLevel = 3;
-      else if (count >= 5) colorLevel = 4;
+      if (count === 1) {
+        colorLevel = 1;
+      } else if (count > 1) {
+        const intensity = count / maxAvailability;
+
+        if (intensity <= 0.25) colorLevel = 2;
+        else if (intensity <= 0.50) colorLevel = 3;
+        else if (intensity <= 0.75) colorLevel = 4;
+        else colorLevel = 5;
+      }
 
       const cell = document.createElement('td');
       cell.className = `heatmap-cell heatmap-level-${colorLevel}`;
