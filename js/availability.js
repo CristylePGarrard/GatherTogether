@@ -1117,6 +1117,15 @@ function renderAvailabilityHeatmap(options, responseCount) {
     return;
   }
 
+  const maxAvailability = Math.max(
+    1,
+    ...options.flatMap(option =>
+      (option.slots || []).map(slot =>
+        Number(slot.available_count) || 0
+      )
+    )
+  );
+
   const wrapper = document.createElement('div');
   wrapper.className = 'heatmap-scroll';
 
@@ -1163,9 +1172,9 @@ function renderAvailabilityHeatmap(options, responseCount) {
       const cell = document.createElement('td');
 
       const count = slot ? Number(slot.available_count) || 0 : 0;
-      const intensity = responseCount > 0
-        ? Math.round((count / responseCount) * 4)
-        : 0;
+      const intensity = count === 0
+        ? 0
+        : Math.max(1, Math.ceil((count / maxAvailability) * 4));
 
       cell.className = 'heatmap-cell';
       cell.style.backgroundColor = [
