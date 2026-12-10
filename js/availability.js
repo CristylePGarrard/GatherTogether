@@ -1167,7 +1167,16 @@ function renderAvailabilityHeatmap(options, responseCount) {
         ? Math.round((count / responseCount) * 4)
         : 0;
 
-      cell.className = `heatmap-cell heatmap-level-${intensity}`;
+      cell.className = 'heatmap-cell';
+      cell.style.backgroundColor = [
+        '#f1edf5',
+        '#fbcfe8',
+        '#f472b6',
+        '#c084fc',
+        '#7c3aed'
+      ][intensity];
+
+      cell.textContent = count > 0 ? count : '';
       cell.title = slot
         ? `${formatPublicTime(slot.start)}–${formatPublicTime(slot.end)}: ${count} available`
         : 'No availability data';
