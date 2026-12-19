@@ -42,16 +42,17 @@ button {
 }
 
 .admin-shell {
-  width: min(1100px, calc(100% - 36px));
-  margin: 0 auto;
+    width: min(1100px, calc(100% - 36px));
+    margin: 0 auto;
+    padding-top: env(safe-area-inset-top, 0px);
 }
 
 .admin-header {
-  min-height: 76px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  border-bottom: 1px solid rgba(118, 85, 199, 0.12);
+    min-height: 76px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid rgba(118, 85, 199, 0.12);
 }
 
 .brand {
@@ -603,4 +604,277 @@ h3 {
     font-size: 0.9rem;
     font-style: italic;
     color: var(--muted, #777184);
+}
+
+
+/* ==================================================
+   WELCOME LANDING PAGE
+   ================================================== */
+
+.welcome-section {
+    min-height: calc(100vh - 140px);
+    display: grid;
+    place-items: center;
+    padding: 40px 20px 65px;
+    overflow: hidden;
+}
+
+.welcome-content {
+    width: min(680px, 100%);
+    text-align: center;
+    position: relative;
+}
+
+.welcome-art {
+    position: relative;
+    width: 280px;
+    height: 220px;
+    margin: 0 auto 18px;
+}
+
+.rainbow-art {
+    position: absolute;
+    width: 220px;
+    height: 190px;
+    left: 30px;
+    bottom: 0;
+}
+
+.rainbow-arch {
+    position: absolute;
+    border-radius: 150px 150px 0 0;
+    border-bottom: 0;
+}
+
+.rainbow-outer {
+    inset: 0;
+    background: #f4a4cb;
+}
+
+.rainbow-middle {
+    inset: 17px 17px 0;
+    background: #f7d979;
+}
+
+.rainbow-inner {
+    inset: 17px 17px 0;
+    background: #83d8ce;
+}
+
+.rainbow-center {
+    position: absolute;
+    inset: 17px 17px 0;
+    display: grid;
+    place-items: center;
+    border-radius: 110px 110px 0 0;
+    background: #eee8ff;
+    color: #7655c7;
+    font-size: 2.5rem;
+    padding-top: 28px;
+}
+
+.art-sparkle,
+.art-cloud {
+    position: absolute;
+    z-index: 2;
+}
+
+.art-sparkle {
+    color: #e6ad45;
+    font-size: 1.8rem;
+}
+
+.sparkle-one {
+    top: 32px;
+    left: 22px;
+}
+
+.sparkle-two {
+    top: 75px;
+    right: 20px;
+    color: #b58be7;
+}
+
+.sparkle-three {
+    top: 5px;
+    right: 65px;
+    font-size: 1.2rem;
+    color: #e88bb6;
+}
+
+.art-cloud {
+    bottom: 4px;
+    color: #fff;
+    font-size: 3.2rem;
+    filter: drop-shadow(0 4px 5px rgba(65, 45, 105, 0.08));
+}
+
+.cloud-left {
+    left: 0;
+}
+
+.cloud-right {
+    right: 0;
+}
+
+.welcome-content h1 {
+    color: #5940a3;
+    font-size: clamp(2.3rem, 6vw, 3.6rem);
+    line-height: 1.12;
+    margin-bottom: 20px;
+}
+
+.welcome-description {
+    max-width: 480px;
+    margin: 0 auto 30px;
+    color: var(--muted);
+    font-size: 1.08rem;
+    line-height: 1.8;
+}
+
+.welcome-actions {
+    width: min(360px, 100%);
+    margin: 0 auto;
+    display: grid;
+    gap: 12px;
+}
+
+.welcome-actions .primary-button {
+    margin-top: 0;
+    padding: 17px 22px;
+    border-radius: 15px;
+    background: linear-gradient(110deg, #7655c7, #a779d4, #e58ab8);
+    box-shadow: 0 8px 20px rgba(118, 85, 199, 0.2);
+}
+
+.welcome-actions .primary-button:hover {
+    background: linear-gradient(110deg, #6845b8, #9566c8, #d978aa);
+}
+
+.welcome-actions .secondary-button {
+    padding: 15px 20px;
+    border-radius: 15px;
+    border-color: #e5dcef;
+    background: rgba(255, 255, 255, 0.75);
+}
+
+.welcome-footnote {
+    margin: 30px 0 0;
+    color: var(--muted);
+    font-size: 0.82rem;
+}
+
+.welcome-footnote span {
+    color: #e88bb6;
+}
+
+/* ==================================================
+   ACCOUNT SCREENS
+   ================================================== */
+
+.account-section {
+    width: min(480px, 100%);
+    margin: 0 auto;
+    padding: 25px 0 70px;
+}
+
+.back-button {
+    padding: 9px 0;
+    border: 0;
+    background: transparent;
+    color: var(--purple);
+    font-weight: 700;
+}
+
+.back-button:hover {
+    color: var(--purple-dark);
+}
+
+.account-card {
+    margin-top: 18px;
+    padding: 38px;
+    border: 1px solid var(--border);
+    border-radius: 26px;
+    background: rgba(255, 255, 255, 0.9);
+    box-shadow: var(--shadow);
+    text-align: center;
+}
+
+.account-card .intro {
+    margin: 0 auto 28px;
+}
+
+.account-card form {
+    text-align: left;
+}
+
+.account-card label {
+    display: block;
+    margin: 18px 0 8px;
+    font-size: 0.88rem;
+    font-weight: 700;
+}
+
+.account-card input {
+    width: 100%;
+    padding: 14px 15px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    outline: none;
+    background: #fdfcff;
+}
+
+.account-card input:focus {
+    border-color: var(--purple);
+    box-shadow: 0 0 0 3px var(--purple-light);
+}
+
+.account-card .primary-button {
+    margin-top: 24px;
+}
+
+.account-card .primary-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+
+.form-note {
+    margin: 15px 0 0;
+    color: var(--muted);
+    font-size: 0.8rem;
+    line-height: 1.6;
+    text-align: center;
+}
+
+/* ==================================================
+   MOBILE WELCOME EXPERIENCE
+   ================================================== */
+
+@media (max-width: 600px) {
+    .welcome-section {
+        min-height: calc(100vh - 100px);
+        padding: 25px 8px 45px;
+    }
+
+    .welcome-art {
+        transform: scale(0.85);
+        margin-top: -10px;
+        margin-bottom: 0;
+    }
+
+    .welcome-content h1 {
+        font-size: clamp(2.1rem, 9vw, 2.8rem);
+    }
+
+    .welcome-description {
+        font-size: 0.98rem;
+    }
+
+    .account-section {
+        padding: 10px 0 45px;
+    }
+
+    .account-card {
+        padding: 30px 22px;
+    }
 }

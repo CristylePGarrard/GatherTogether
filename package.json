@@ -1,0 +1,35 @@
+{
+  "name": "gathertogether",
+  "version": "1.0.0",
+  "description": "Making plans with people shouldn't be harder than the event itself!",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "build:mobile": "node scripts/build-mobile.js",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/CristylePGarrard/GatherTogether.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/CristylePGarrard/GatherTogether/issues"
+  },
+  "homepage": "https://github.com/CristylePGarrard/GatherTogether#readme",
+  "dependencies": {
+    "@capacitor/core": "^7.6.11",
+    "@capacitor/ios": "^7.6.11"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.6.11"
+  },
+  "overrides": {
+    "tar": "^8.0.2"
+  }
+}

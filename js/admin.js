@@ -36,45 +36,47 @@ function createElement(tag, className, text) {
 }
 
 
+
 // --------------------------------------------------
-// Login
+// Welcome and account navigation
 // --------------------------------------------------
 
-getElement('login-form').addEventListener('submit', async event => {
-  event.preventDefault();
+function showScreen(screenId) {
+  const screens = [
+    'welcome-section',
+    'signup-section',
+    'signin-section',
+    'dashboard-section'
+  ];
 
-  const token = getElement('admin-token').value.trim();
-  const button = getElement('login-button');
+  screens.forEach(id => {
+    getElement(id).hidden = id !== screenId;
+  });
+}
 
-  if (!token) return;
-
-  button.disabled = true;
-  button.textContent = 'Opening dashboard...';
-
-  showMessage('login-message', '');
-
-  try {
-    adminToken = token;
-
-    await loadDashboard();
-
-    getElement('login-section').hidden = true;
-    getElement('dashboard-section').hidden = false;
-
-  } catch (error) {
-    adminToken = null;
-
-    showMessage(
-      'login-message',
-      error.message || 'Could not open the dashboard.',
-      'error'
-    );
-
-  } finally {
-    button.disabled = false;
-    button.innerHTML = 'Open my dashboard <span>→</span>';
-  }
+getElement('show-signup-button').addEventListener('click', () => {
+  showScreen('signup-section');
 });
+
+getElement('show-login-button').addEventListener('click', () => {
+  showScreen('signin-section');
+});
+
+getElement('signup-back-button').addEventListener('click', () => {
+  showScreen('welcome-section');
+});
+
+getElement('signin-back-button').addEventListener('click', () => {
+  showScreen('welcome-section');
+});
+
+// --------------------------------------------------
+// Existing organizer login
+// --------------------------------------------------
+
+// Real account authentication will replace the old
+// shared organizer-token login when the new backend
+// is ready. The existing dashboard remains preserved.
 
 
 // --------------------------------------------------
@@ -424,10 +426,5 @@ getElement('logout-button').addEventListener('click', () => {
   currentEvent = null;
   currentSummary = null;
 
-  getElement('admin-token').value = '';
-
-  getElement('dashboard-section').hidden = true;
-  getElement('login-section').hidden = false;
-
-  showMessage('login-message', 'You have signed out.', 'success');
+  showScreen('welcome-section');
 });

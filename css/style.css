@@ -527,7 +527,7 @@ button {
   }
 
   .site-header {
-    padding: 19px 2px;
+      padding: calc(19px + env(safe-area-inset-top)) 2px 19px;
   }
 
   .brand {

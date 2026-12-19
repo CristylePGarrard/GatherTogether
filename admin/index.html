@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#7655c7">
 
     <title>Organizer Dashboard | GatherTogether</title>
@@ -27,37 +27,166 @@
 
     <main>
 
-        <!-- Login -->
-        <section id="login-section" class="login-section">
-            <div class="welcome-icon">🌈</div>
 
-            <p class="eyebrow">THE ORGANIZER'S CORNER</p>
-            <h1>Welcome back!</h1>
+        <!-- Welcome landing page -->
+        <section id="welcome-section" class="welcome-section">
 
-            <p class="intro">
-                Your event is coming together. Sign in to see how
-                everyone's availability is lining up.
-            </p>
+            <div class="welcome-content">
+                <div class="welcome-art" aria-hidden="true">
+                    <span class="art-sparkle sparkle-one">✦</span>
+                    <span class="art-sparkle sparkle-two">✧</span>
+                    <span class="art-sparkle sparkle-three">✦</span>
+                    <div class="rainbow-art">
+                        <div class="rainbow-arch rainbow-outer">
+                            <div class="rainbow-arch rainbow-middle">
+                                <div class="rainbow-arch rainbow-inner">
+                                    <div class="rainbow-center">♥</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <span class="art-cloud cloud-left">☁</span>
+                    <span class="art-cloud cloud-right">☁</span>
+                </div>
 
-            <form id="login-form">
-                <label for="admin-token">Organizer access key</label>
+                <p class="eyebrow">A LITTLE MORE TOGETHER</p>
 
-                <input
-                        type="password"
-                        id="admin-token"
-                        name="admin-token"
-                        autocomplete="current-password"
-                        placeholder="Enter your secret key"
-                        required
-                >
+                <h1>Good things happen<br>when we get together.</h1>
 
-                <button type="submit" id="login-button" class="primary-button">
-                    Open my dashboard <span>→</span>
-                </button>
-            </form>
+                <p class="welcome-description">
+                    Less back-and-forth. More making memories.
+                    Bring everyone together, find a time that works,
+                    and make plans worth looking forward to.
+                </p>
 
-            <p id="login-message" class="message" role="status"></p>
+                <div class="welcome-actions">
+                    <button
+                            type="button"
+                            id="show-signup-button"
+                            class="primary-button"
+                    >
+                        Create an account <span>→</span>
+                    </button>
+
+                    <button
+                            type="button"
+                            id="show-login-button"
+                            class="secondary-button"
+                    >
+                        I already have an account
+                    </button>
+                </div>
+
+                <p class="welcome-footnote">
+                    Made for getting together <span>♥</span>
+                </p>
+            </div>
         </section>
+
+        <!-- Create account screen -->
+        <section id="signup-section" class="account-section" hidden>
+            <button type="button" class="back-button" id="signup-back-button">
+                ← Back
+            </button>
+
+            <div class="account-card">
+                <div class="welcome-icon">🌈</div>
+                <p class="eyebrow">LET'S GET TOGETHER</p>
+                <h1>Create your account</h1>
+                <p class="intro">
+                    Your next gathering starts here.
+                </p>
+
+                <form id="signup-form">
+                    <label for="signup-name">Your name</label>
+                    <input
+                            type="text"
+                            id="signup-name"
+                            name="name"
+                            autocomplete="name"
+                            placeholder="What should we call you?"
+                            required
+                    >
+
+                    <label for="signup-email">Email address</label>
+                    <input
+                            type="email"
+                            id="signup-email"
+                            name="email"
+                            autocomplete="email"
+                            placeholder="you@example.com"
+                            required
+                    >
+
+                    <label for="signup-password">Password</label>
+                    <input
+                            type="password"
+                            id="signup-password"
+                            name="password"
+                            autocomplete="new-password"
+                            placeholder="Create a password"
+                            required
+                    >
+
+                    <button type="submit" class="primary-button" disabled>
+                        Create my account →
+                    </button>
+
+                    <p class="form-note">
+                        Account registration will be available when
+                        organizer accounts are connected.
+                    </p>
+                </form>
+            </div>
+        </section>
+
+        <!-- Sign in screen -->
+        <section id="signin-section" class="account-section" hidden>
+            <button type="button" class="back-button" id="signin-back-button">
+                ← Back
+            </button>
+
+            <div class="account-card">
+                <div class="welcome-icon">✨</div>
+                <p class="eyebrow">WELCOME BACK</p>
+                <h1>Good to see you again!</h1>
+                <p class="intro">
+                    Your gatherings are waiting.
+                </p>
+
+                <form id="signin-form">
+                    <label for="signin-email">Email address</label>
+                    <input
+                            type="email"
+                            id="signin-email"
+                            name="email"
+                            autocomplete="email"
+                            placeholder="you@example.com"
+                            required
+                    >
+
+                    <label for="signin-password">Password</label>
+                    <input
+                            type="password"
+                            id="signin-password"
+                            name="password"
+                            autocomplete="current-password"
+                            placeholder="Enter your password"
+                            required
+                    >
+
+                    <button type="submit" class="primary-button" disabled>
+                        Sign in →
+                    </button>
+
+                    <p class="form-note">
+                        Sign in will be available when organizer
+                        accounts are connected.
+                    </p>
+                </form>
+            </div>
+        </section>
+
 
 
         <!-- Dashboard -->
